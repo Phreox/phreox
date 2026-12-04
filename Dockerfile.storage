@@ -1,0 +1,24 @@
+# Build context is the repository root: docker build -f Dockerfile.storage .
+FROM rust:1.86-bookworm AS build
+WORKDIR /src
+
+COPY phreox-storage/Cargo.toml phreox-storage/Cargo.lock ./
+COPY phreox-storage/src ./src
+
+RUN cargo build --release --locked
+
+FROM debian:bookworm-slim
+RUN useradd --system --create-home --uid 10001 phreox \
+    && mkdir -p /data \
+    && chown phreox:phreox /data
+
+COPY --from=build /src/target/release/phreox-storage /usr/local/bin/phreox-storage
+
+USER phreox
+ENV PHREOX_STORAGE_BIND=0.0.0.0
+ENV PHREOX_STORAGE_PORT=8085
+ENV PHREOX_STORAGE_DATA_DIR=/data
+VOLUME /data
+EXPOSE 8085
+
+ENTRYPOINT ["/usr/local/bin/phreox-storage"]

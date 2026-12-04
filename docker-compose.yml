@@ -100,7 +100,33 @@ services:
     security_opt:
       - no-new-privileges:true
 
+  # Self-hosted file and image storage server without artificial upload limits.
+  # Start it with: docker compose --profile storage up -d --build
+  storage:
+    profiles: [storage]
+    build:
+      context: .
+      dockerfile: Dockerfile.storage
+    restart: unless-stopped
+    environment:
+      PHREOX_STORAGE_BIND: ${PHREOX_STORAGE_BIND:-0.0.0.0}
+      PHREOX_STORAGE_PORT: ${PHREOX_STORAGE_PORT:-8085}
+      PHREOX_STORAGE_DATA_DIR: /data
+      PHREOX_STORAGE_TOKEN: ${PHREOX_STORAGE_TOKEN:?set PHREOX_STORAGE_TOKEN in .env (at least 32 characters)}
+      PHREOX_STORAGE_MAX_FILE_BYTES: ${PHREOX_STORAGE_MAX_FILE_BYTES:-0}
+      PHREOX_STORAGE_MAX_TOTAL_BYTES: ${PHREOX_STORAGE_MAX_TOTAL_BYTES:-0}
+      PHREOX_STORAGE_CORS_ORIGINS: ${PHREOX_STORAGE_CORS_ORIGINS:-*}
+      PHREOX_STORAGE_PUBLIC_URL: ${PHREOX_STORAGE_PUBLIC_URL:-}
+    network_mode: host
+    volumes:
+      - phreox-storage-data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+
 volumes:
   phreox-backend-data:
   phreox-service-data:
   phreox-space-data:
+  phreox-storage-data:

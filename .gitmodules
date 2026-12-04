@@ -25,6 +25,9 @@
 [submodule "phreox-space"]
 	path = phreox-space
 	url = https://github.com/Phreox/space.git
+[submodule "phreox-storage"]
+	path = phreox-storage
+	url = https://github.com/Phreox/storage.git
 [submodule "watchtogether"]
 	path = watchtogether
 	url = https://github.com/Phreox/watchtogether.git
