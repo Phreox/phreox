@@ -2,11 +2,13 @@
 // app routes in the browser. The files under /assets have a hash in their name and may be cached for good, everything else may not.
 import { createHash } from "node:crypto";
 import { createReadStream, readFileSync } from "node:fs";
-import { stat } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { createServer, request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { brotliCompress, constants as zlibConstants, gzip } from "node:zlib";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "site");
 const port = Number(process.env.SERVER_PORT ?? process.env.PORT ?? 8080);
@@ -102,6 +104,94 @@ const types = {
   ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".ico": "image/x-icon", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8",
   ".webmanifest": "application/manifest+json", ".wasm": "application/wasm", ".map": "application/json",
 };
+
+const brotliAsync = promisify(brotliCompress);
+const gzipAsync = promisify(gzip);
+
+const COMPRESSIBLE = new Set([".wasm", ".js", ".css", ".html", ".json", ".svg", ".txt", ".webmanifest"]);
+const COMPRESS_MIN_BYTES = 256;
+const COMPRESS_MAX_BYTES = 32 * 1024 * 1024;
+const COMPRESSED_CACHE_LIMIT = 32;
+const ENCODING_EXT = { br: ".br", gzip: ".gz" };
+const compressedCache = new Map();
+const compressedInFlight = new Map();
+
+function acceptedEncodings(header) {
+  if (typeof header !== "string" || !header) return [];
+  const weights = new Map();
+  for (const part of header.toLowerCase().split(",")) {
+    const [rawName, ...params] = part.trim().split(";");
+    const name = rawName.trim();
+    if (name !== "br" && name !== "gzip") continue;
+    let q = 1;
+    for (const param of params) {
+      const [key, val] = param.trim().split("=");
+      if (key === "q") {
+        const parsed = Number(val);
+        q = Number.isFinite(parsed) ? parsed : 0;
+      }
+    }
+    weights.set(name, Math.max(weights.get(name) ?? 0, q));
+  }
+  const br = weights.get("br") ?? 0;
+  const gz = weights.get("gzip") ?? 0;
+  const ordered = [];
+  if (br > 0 && br >= gz) {
+    ordered.push("br");
+    if (gz > 0) ordered.push("gzip");
+  } else {
+    if (gz > 0) ordered.push("gzip");
+    if (br > 0) ordered.push("br");
+  }
+  return ordered;
+}
+
+async function precompressedFor(target, encodings) {
+  for (const encoding of encodings) {
+    const candidate = target + ENCODING_EXT[encoding];
+    const info = await stat(candidate).catch(() => null);
+    if (info?.isFile()) return { encoding, target: candidate, size: info.size };
+  }
+  return null;
+}
+
+function compressBuffer(raw, encoding, hashed) {
+  if (encoding === "br") {
+    return brotliAsync(raw, {
+      params: {
+        [zlibConstants.BROTLI_PARAM_QUALITY]: hashed ? 6 : 4,
+        [zlibConstants.BROTLI_PARAM_SIZE_HINT]: raw.length,
+      },
+    });
+  }
+  return gzipAsync(raw, { level: hashed ? 6 : 5 });
+}
+
+async function cachedCompressed(target, encoding) {
+  const key = `${encoding}:${target}`;
+  const hit = compressedCache.get(key);
+  if (hit) {
+    compressedCache.delete(key);
+    compressedCache.set(key, hit);
+    return hit;
+  }
+
+  let pending = compressedInFlight.get(key);
+  if (!pending) {
+    pending = readFile(target)
+      .then((raw) => compressBuffer(raw, encoding, true))
+      .then((buffer) => {
+        if (compressedCache.size >= COMPRESSED_CACHE_LIMIT) {
+          compressedCache.delete(compressedCache.keys().next().value);
+        }
+        compressedCache.set(key, buffer);
+        return buffer;
+      })
+      .finally(() => compressedInFlight.delete(key));
+    compressedInFlight.set(key, pending);
+  }
+  return pending;
+}
 
 async function fileFor(pathname) {
   const target = path.join(root, path.normalize(decodeURIComponent(pathname)));
@@ -287,17 +377,52 @@ createServer(async (request, response) => {
     }
 
     const hashed = pathname.startsWith("/assets/");
+    const ext = path.extname(found.target);
+    const compressible = COMPRESSIBLE.has(ext);
+    const responseHeaders = {
+      ...headers,
+      "Content-Type": types[ext] ?? "application/octet-stream",
+      "Cache-Control": hashed ? "public, max-age=31536000, immutable" : "no-cache",
+    };
+    if (compressible) responseHeaders["Vary"] = "Accept-Encoding";
+
+    if (compressible) {
+      const encodings = acceptedEncodings(request.headers["accept-encoding"]);
+      const precompressed = encodings.length > 0 ? await precompressedFor(found.target, encodings) : null;
+      if (precompressed) {
+        response.writeHead(200, {
+          ...responseHeaders,
+          "Content-Encoding": precompressed.encoding,
+          "Content-Length": precompressed.size,
+        });
+        if (request.method === "HEAD") response.end();
+        else createReadStream(precompressed.target).pipe(response);
+        return;
+      }
+
+      if (encodings.length > 0 && found.size >= COMPRESS_MIN_BYTES && found.size <= COMPRESS_MAX_BYTES) {
+        const encoding = encodings[0];
+        const body = hashed
+          ? await cachedCompressed(found.target, encoding)
+          : await compressBuffer(await readFile(found.target), encoding, false);
+        response.writeHead(200, {
+          ...responseHeaders,
+          "Content-Encoding": encoding,
+          "Content-Length": body.length,
+        });
+        response.end(request.method === "HEAD" ? undefined : body);
+        return;
+      }
+    }
 
     response.writeHead(200, {
-      ...headers,
-      "Content-Type": types[path.extname(found.target)] ?? "application/octet-stream",
+      ...responseHeaders,
       "Content-Length": found.size,
-      "Cache-Control": hashed ? "public, max-age=31536000, immutable" : "no-cache",
     });
 
     if (request.method === "HEAD") response.end();
     else createReadStream(found.target).pipe(response);
   } catch {
-    response.writeHead(400, headers).end("Bad request");
+    if (!response.headersSent) response.writeHead(400, headers).end("Bad request");
   }
 }).listen(port, "0.0.0.0", () => console.log(`Phreox web: listening on ${port}`));
