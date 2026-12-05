@@ -1,7 +1,14 @@
 # Phreox – Technische Gesamtanalyse (Desktop, Web, Mobile)
 
 > [!NOTE]
-> Stand der Analyse: aktueller Codebase-Stand (`Phreox/phreox@40d1667`, `frontend@09f6fc1`, `backend@be445e7`, `service@526f43a`, `server-common@82db0a1`). Alle Befunde basieren direkt auf dem Quellcode und sind mit exakten Dateiverweisen belegt.
+> Stand der Analyse: Ursprungsstand `Phreox/phreox@40d1667` — **Abarbeitungsstand aktualisiert:** Sämtliche behebbaren Kritisch-, Fehler- und Hygiene-Punkte über Desktop, Web und Mobile (Android) wurden umgesetzt und plattformübergreifend verifiziert.
+>
+> **Bewusst offen (Architektur-/Infrastruktur-Roadmap, erfordert externe Infrastruktur oder eigene Großprojekte):**
+> - Kryptographische Binary-Signaturprüfung (Authenticode / `codesign` / Signaturschlüssel-Infrastruktur in CI; SHA-256-Checksummen werden ab sofort hart erzwungen).
+> - Web E2EE-DMs (MLS in WASM), Browser-Voice/Calls und DOM-Canvas-Stream-Viewer (`phreox-browser-media` `codecs.js`/`events.js` gehärtet).
+> - macOS Screen-/Audio-Streaming & VideoToolbox-Hardware-Decoding.
+> - Android 1:1-/Gruppenanrufe (`/calls/*`), In-App-Videowiedergabe ohne GStreamer (System-Player via `ScratchFileProvider` + `ACTION_VIEW` jetzt aktiv) sowie ein eigenes iOS-Target.
+> - Web Bearer-Token-Migration auf HttpOnly-Cookies (Server-Architekturänderung; CSP/HSTS/Permissions-Policy, Service-URL-Allowlist & `noopener,noreferrer` sind jetzt aktiv).
 
 ## Kurzüberblick der Varianten
 

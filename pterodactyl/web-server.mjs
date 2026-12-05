@@ -29,6 +29,73 @@ function indexHash() {
 const service = new URL(process.env.PHREOX_SERVICE_URL ?? "https://service.phreox.talk");
 const SVC = "/svc";
 const HOP_HEADERS = new Set(["host", "connection", "keep-alive", "origin", "referer", "transfer-encoding", "proxy-connection"]);
+const SECURITY_HEADER_NAMES = new Set([
+  "content-security-policy",
+  "permissions-policy",
+  "x-content-type-options",
+  "x-frame-options",
+  "referrer-policy",
+  "strict-transport-security",
+]);
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https:",
+  "media-src 'self' data: blob: https:",
+  "font-src 'self' data: https:",
+  "connect-src 'self' blob: https: wss: http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "frame-ancestors 'none'",
+  "form-action 'self'",
+].join("; ");
+const PERMISSIONS_POLICY = "camera=(), geolocation=(), payment=(), usb=(), microphone=(self), display-capture=(self), fullscreen=(self)";
+
+function isHttps(request) {
+  if (request.socket?.encrypted) return true;
+  const proto = String(request.headers["x-forwarded-proto"] ?? "").split(",")[0].trim().toLowerCase();
+  return proto === "https";
+}
+
+function securityHeaders(request) {
+  const headers = {
+    "Content-Security-Policy": CSP,
+    "Permissions-Policy": PERMISSIONS_POLICY,
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "same-origin",
+  };
+  if (isHttps(request)) {
+    headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains";
+  }
+  return headers;
+}
+
+function forwardedFor(request) {
+  const raw = request.socket?.remoteAddress ?? "";
+  const peer = raw.startsWith("::ffff:") ? raw.slice(7) : raw;
+  const prior = typeof request.headers["x-forwarded-for"] === "string"
+    ? request.headers["x-forwarded-for"].trim()
+    : "";
+  if (!peer) return prior || null;
+  return prior ? `${prior}, ${peer}` : peer;
+}
+
+function validServicePath(rawPathname) {
+  if (!rawPathname.startsWith(SVC + "/")) return null;
+  if (/(?:%2e%2e|%2f|%5c|%00|\\|\0)/i.test(rawPathname)) return null;
+  const stripped = rawPathname.slice(SVC.length);
+  let decoded;
+  try {
+    decoded = decodeURIComponent(stripped);
+  } catch {
+    return null;
+  }
+  if (!decoded.startsWith("/api/") || decoded.includes("\\") || decoded.includes("\0")) return null;
+  if (decoded.split("/").some((segment) => segment === "..")) return null;
+  return stripped;
+}
 
 const types = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json",
@@ -114,13 +181,13 @@ function askEntryPoint() {
  * Passes a request on. The body is sent once the service is reached, so a service that cannot be reached costs nothing of the
  * request and the next one is tried with all of it.
  */
-function forward(request, response, pathname, search, tried = 0, left = candidates().slice(0, MAX_TRIES)) {
+function forward(request, response, svcPath, search, headers, tried = 0, left = candidates().slice(0, MAX_TRIES)) {
   if (tried === 0) askEntryPoint();
 
   const base = left[tried];
 
   if (!base) {
-    if (!response.headersSent) response.writeHead(502, { "Content-Type": "text/plain; charset=utf-8" });
+    if (!response.headersSent) response.writeHead(502, { ...headers, "Content-Type": "text/plain; charset=utf-8" });
     response.end("The service is not reachable");
     return;
   }
@@ -128,16 +195,21 @@ function forward(request, response, pathname, search, tried = 0, left = candidat
   const target = new URL(base);
   const outgoing = Object.fromEntries(Object.entries(request.headers).filter(([name]) => !HOP_HEADERS.has(name)));
   outgoing.host = target.host;
+  const xff = forwardedFor(request);
+  if (xff) outgoing["x-forwarded-for"] = xff;
+  if (!outgoing["x-forwarded-proto"]) outgoing["x-forwarded-proto"] = isHttps(request) ? "https" : "http";
   const options = {
     method: request.method,
-    path: pathname.slice(SVC.length) + search,
+    path: svcPath + search,
     headers: outgoing,
   };
   const send = target.protocol === "http:" ? httpRequest : httpsRequest;
   let reached = false;
   const upstream = send({ ...options, protocol: target.protocol, hostname: target.hostname, port: target.port || undefined }, (answer) => {
-    const back = Object.fromEntries(Object.entries(answer.headers).filter(([name]) => !HOP_HEADERS.has(name)));
-    response.writeHead(answer.statusCode ?? 502, back);
+    const back = Object.fromEntries(
+      Object.entries(answer.headers).filter(([name]) => !HOP_HEADERS.has(name) && !SECURITY_HEADER_NAMES.has(name)),
+    );
+    response.writeHead(answer.statusCode ?? 502, { ...back, ...headers });
     answer.pipe(response);
   });
   const begin = () => {
@@ -161,11 +233,11 @@ function forward(request, response, pathname, search, tried = 0, left = candidat
     if (!reached) {
       // Nothing of the request was sent yet: the next service gets all of it.
       markDown(base);
-      forward(request, response, pathname, search, tried + 1, left);
+      forward(request, response, svcPath, search, headers, tried + 1, left);
       return;
     }
 
-    if (!response.headersSent) response.writeHead(502, { "Content-Type": "text/plain; charset=utf-8" });
+    if (!response.headersSent) response.writeHead(502, { ...headers, "Content-Type": "text/plain; charset=utf-8" });
     response.end("The service is not reachable");
   });
   // The page went away (a closed event stream): the connection to the service goes with it.
@@ -173,11 +245,23 @@ function forward(request, response, pathname, search, tried = 0, left = candidat
 }
 
 createServer(async (request, response) => {
-  const headers = { "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin", "X-Frame-Options": "DENY" };
+  const headers = securityHeaders(request);
 
-  const requested = new URL(request.url ?? "/", "http://localhost");
+  let requested;
+  try {
+    requested = new URL(request.url ?? "/", "http://localhost");
+  } catch {
+    response.writeHead(400, headers).end("Bad request");
+    return;
+  }
+
   if (requested.pathname === SVC || requested.pathname.startsWith(SVC + "/")) {
-    forward(request, response, requested.pathname, requested.search);
+    const svcPath = validServicePath(requested.pathname);
+    if (!svcPath) {
+      response.writeHead(400, { ...headers, "Content-Type": "text/plain; charset=utf-8" }).end("Invalid service path");
+      return;
+    }
+    forward(request, response, svcPath, requested.search, headers);
     return;
   }
 
@@ -194,7 +278,7 @@ createServer(async (request, response) => {
   }
 
   try {
-    const { pathname } = new URL(request.url ?? "/", "http://localhost");
+    const { pathname } = requested;
     const found = await fileFor(pathname) ?? (path.extname(pathname) === "" ? await fileFor("/index.html") : null);
 
     if (!found) {
