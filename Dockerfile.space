@@ -6,7 +6,6 @@ WORKDIR /src
 COPY pom.xml .
 COPY phreox-api phreox-api
 COPY phreox-server-common phreox-server-common
-COPY phreox-backend phreox-backend
 COPY phreox-service phreox-service
 COPY phreox-space phreox-space
 

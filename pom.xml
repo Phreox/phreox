@@ -12,7 +12,6 @@
     <modules>
         <module>phreox-api</module>
         <module>phreox-server-common</module>
-        <module>phreox-backend</module>
         <module>phreox-service</module>
         <module>phreox-space</module>
         <module>phreox-bot-sdk</module>
