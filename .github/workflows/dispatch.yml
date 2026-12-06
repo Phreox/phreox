@@ -1,6 +1,6 @@
 # The workflows that build and release Phreox live in https://github.com/Phreox/workflows (which has this repository as a submodule). This one only starts them when something was pushed:
 #
-#   push of the main branch               ->  publish.yml there  (a dev release of the apps)
+#   push of the master branch             ->  publish.yml there  (a dev release of the apps)
 #   tag 1.2.3, 1.2.3-beta.N, -alpha.N ... ->  publish.yml there  (a release of the apps)
 #   tag website-1.2.3                     ->  website.yml there  (a release of the website)
 #
@@ -9,7 +9,7 @@ name: dispatch
 
 on:
   push:
-    branches: [master, main]
+    branches: [master]
     tags:
       - "[0-9]+.[0-9]+.[0-9]+"
       - "[0-9]+.[0-9]+.[0-9]+-*"
