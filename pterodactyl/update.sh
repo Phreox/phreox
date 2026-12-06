@@ -1,7 +1,8 @@
 #!/bin/bash
 # Brings the server of an egg to the newest release of its channel. Runs at installation and before every start, so a restart of
-# the server in the panel is an update. PHREOX_ARTIFACT says what is fetched: "backend" or "space" (phreox-backend-<channel>-<version>.jar,
-# kept as phreox-backend.jar), "web" (phreox-web-<channel>-<version>.tar.gz, unpacked to web/) or "website" (phreox-website-<version>.tar.gz of the
+# the server in the panel is an update. PHREOX_ARTIFACT says what is fetched: "space" (phreox-space-<channel>-<version>.jar,
+# kept as phreox-space.jar), "backend" (phreox-backend-<channel>-<version>-linux-<arch>.tar.gz, unpacked to backend/),
+# "web" (phreox-web-<channel>-<version>.tar.gz, unpacked to web/) or "website" (phreox-website-<version>.tar.gz of the
 # release tag website-<version>, unpacked to web/; the website has no channels of its own). A failure keeps what is installed.
 # run.sh calls it again every 30 seconds; PHREOX_UPDATE_QUIET=1 keeps it silent unless something is installed or goes wrong. A look that finds
 # nothing new costs no request of the rate limit of GitHub (it is a conditional request, answered with 304).
@@ -16,7 +17,7 @@ TOKEN="${PHREOX_UPDATE_TOKEN:-}"
 ARTIFACT="${PHREOX_ARTIFACT:?PHREOX_ARTIFACT is missing}"
 
 case "$ARTIFACT" in
-  backend) extension=jar ;;
+  backend) extension=tar.gz ;;
   space)   extension=jar ;;
   web)     extension=tar.gz ;;
   website) extension=tar.gz ;;
@@ -74,6 +75,15 @@ if [[ -z "$tag" ]]; then say "No $CHANNEL release exists yet"; settle; exit 0; f
 if [[ "$(cat app/current 2>/dev/null)" == "$tag" ]]; then say "Up to date: $tag"; settle; exit 0; fi
 
 asset_name="phreox-$ARTIFACT-$CHANNEL-$tag.$extension"
+if [[ "$ARTIFACT" == "backend" ]]; then
+  arch="$(uname -m)"
+  case "$arch" in
+    x86_64) arch=x64 ;;
+    aarch64|arm64) arch=arm64 ;;
+    *) echo "Unsupported architecture '$arch'"; exit 1 ;;
+  esac
+  asset_name="phreox-backend-$CHANNEL-$tag-linux-$arch.tar.gz"
+fi
 if [[ "$ARTIFACT" == "website" ]]; then asset_name="phreox-website-${tag#website-}.tar.gz"; fi
 asset_url="$(jq -r --arg t "$tag" --arg n "$asset_name" '.[] | select(.tag_name == $t) | .assets[] | select(.name == $n and .state == "uploaded") | .url' <<<"$releases")"
 sums_url="$(jq -r --arg t "$tag" '.[] | select(.tag_name == $t) | .assets[] | select(.name == "SHA256SUMS" and .state == "uploaded") | .url' <<<"$releases")"
@@ -94,8 +104,14 @@ if [[ -z "$expected" || "$expected" != "$actual" ]]; then
   exit 1
 fi
 
-if [[ "$ARTIFACT" == "backend" || "$ARTIFACT" == "space" ]]; then
+if [[ "$ARTIFACT" == "space" ]]; then
   mv app/download.part "phreox-$ARTIFACT.jar"
+elif [[ "$ARTIFACT" == "backend" ]]; then
+  rm -rf backend.next && mkdir backend.next
+  tar -xzf app/download.part -C backend.next || { rm -rf backend.next app/download.part; echo "Archive cannot be unpacked"; exit 1; }
+  rm -f app/download.part
+  chmod +x backend.next/phreox-backend
+  rm -rf backend && mv backend.next backend
 else
   rm -rf web.next && mkdir web.next
   tar -xzf app/download.part -C web.next || { rm -rf web.next app/download.part; echo "Archive cannot be unpacked"; exit 1; }

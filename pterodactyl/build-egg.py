@@ -108,10 +108,10 @@ write("egg-phreox-backend.json", {
     "description": "phreox-backend as a server (backend.phreox.talk): the backend that the web version of Phreox talks to. It takes the newest release of its "
                    "channel at installation, at every start and every 30 seconds (it restarts itself then), and is reached with an address and a token.",
     "features": None,
-    "docker_images": {"Java 25": "ghcr.io/pterodactyl/yolks:java_25"},
+    "docker_images": {"Debian": "ghcr.io/ptero-eggs/yolks:debian"},
     "file_denylist": [],
     "startup": "bash run.sh backend",
-    "config": {"files": "{}", "startup": json.dumps({"done": "Phreox backend"}), "logs": "{}", "stop": "^C"},
+    "config": {"files": "{}", "startup": json.dumps({"done": "listening on http://"}), "logs": "{}", "stop": "^C"},
     "scripts": {"installation": {"script": installer("backend"), "container": "ghcr.io/ptero-eggs/installers:debian", "entrypoint": "bash"}},
     "variables": [
         channel, repository, seconds, token,
@@ -129,8 +129,6 @@ write("egg-phreox-backend.json", {
                  "PHREOX_SERVICE_URLS", "https://service.phreox.talk", "required|string|max:500"),
         variable("Environment", "PRODUCTION, BETA, INTERNAL, REMOTE_DEV or LOCAL_DEV. It selects the database file; the two dev values also allow plain http to the service.",
                  "PHREOX_ENV", "PRODUCTION", "required|string|in:PRODUCTION,BETA,INTERNAL,REMOTE_DEV,LOCAL_DEV"),
-        variable("Java options", "Options of the JVM that runs the backend.",
-                 "PHREOX_JAVA_OPTS", "-XX:+UseG1GC -XX:MaxGCPauseMillis=50 -XX:G1PeriodicGCInterval=60000 -Xms32m -Xmx512m -XX:+ExitOnOutOfMemoryError", "required|string|max:255"),
     ],
 })
 
