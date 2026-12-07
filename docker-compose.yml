@@ -34,6 +34,10 @@ services:
       PHREOX_SMTP_USER: ${PHREOX_SMTP_USER:-}
       PHREOX_SMTP_PASSWORD: ${PHREOX_SMTP_PASSWORD:-}
       PHREOX_SMTP_FROM: ${PHREOX_SMTP_FROM:-}
+      # Releases feed for app auto-updates (private repo requires a read-only token).
+      PHREOX_UPDATE_TOKEN: ${PHREOX_UPDATE_TOKEN:-}
+      PHREOX_UPDATE_REPO: ${PHREOX_UPDATE_REPO:-Phreox/releases}
+      PHREOX_UPDATE_API: ${PHREOX_UPDATE_API:-https://api.github.com}
     network_mode: host
     volumes:
       - phreox-service-data:/data
