@@ -19,6 +19,136 @@ export function Section({ title, text, children, className = "mt-24" }: { title:
   );
 }
 
+/** Inline mock preview for 4K 144fps GPU streaming & WatchTogether. */
+function StreamWatchMock() {
+  const { lang } = useT();
+  const de = lang === "de";
+
+  return (
+    <div className="p-6 text-white">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="size-2.5 rounded-full bg-[#57f287]" />
+          <span className="font-semibold text-sm">LIVE · 4K 144fps</span>
+        </div>
+        <div className="flex items-center gap-1.5 text-xs font-mono">
+          <span className="rounded-full bg-[#5865f2]/25 px-2.5 py-0.5 text-[#a8b2ff]">GPU Direct</span>
+          <span className="rounded-full bg-[#57f287]/20 px-2.5 py-0.5 text-[#57f287]">A/V Sync</span>
+        </div>
+      </div>
+
+      <div className="mt-4 rounded-2xl border border-white/10 bg-black/35 p-4">
+        <div className="flex items-center justify-between text-xs text-white/60">
+          <span>WatchTogether · {de ? "Warteschlange (3)" : "Queue (3)"}</span>
+          <span className="font-mono text-[#57f287]">01:14:22 / 01:48:00</span>
+        </div>
+        <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/10">
+          <div className="h-full w-2/3 rounded-full bg-gradient-to-r from-[#5865f2] to-[#eb459f]" />
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
+          <div className="rounded-xl bg-white/5 px-3 py-2 text-white/80">
+            <span className="block text-[10px] uppercase tracking-wider text-white/45">{de ? "Quelle" : "Source"}</span>
+            <span className="font-semibold">{de ? "Monitor 1 · Live-Wechsel" : "Monitor 1 · Live switch"}</span>
+          </div>
+          <div className="rounded-xl bg-white/5 px-3 py-2 text-white/80">
+            <span className="block text-[10px] uppercase tracking-wider text-white/45">{de ? "Audio & Bitrate" : "Audio & bitrate"}</span>
+            <span className="font-semibold">{de ? "App-Audio · Adaptiv" : "App audio · Adaptive"}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Inline mock preview for desktop layouts, docking & resizing. */
+function WorkspaceMock() {
+  const { lang } = useT();
+  const de = lang === "de";
+  const presets = ["Classic", "Top Dock", "Bottom Dock", "Right Dock", "Compact", "Floating"] as const;
+  const [preset, setPreset] = useState<(typeof presets)[number]>("Classic");
+
+  return (
+    <div className="p-6 text-white">
+      <div className="flex flex-wrap gap-1.5">
+        {presets.map((name) => (
+          <button
+            key={name}
+            type="button"
+            onClick={() => setPreset(name)}
+            className={`cursor-pointer rounded-full px-2.5 py-1 text-xs font-semibold transition ${
+              preset === name ? "bg-[#5865f2] text-white" : "bg-white/10 text-white/70 hover:bg-white/20"
+            }`}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-4 rounded-2xl border border-white/10 bg-black/35 p-3">
+        <div
+          className={`grid gap-2 h-32 ${
+            preset === "Top Dock"
+              ? "grid-rows-[22px_1fr]"
+              : preset === "Bottom Dock"
+                ? "grid-rows-[1fr_22px]"
+                : preset === "Right Dock"
+                  ? "grid-cols-[1fr_26%_14%]"
+                  : preset === "Compact"
+                    ? "grid-cols-[12%_1fr]"
+                    : preset === "Floating"
+                      ? "grid-cols-[16%_1fr_22%] p-1.5"
+                      : "grid-cols-[14%_26%_1fr]"
+          }`}
+        >
+          {preset === "Top Dock" ? (
+            <>
+              <div className="rounded-lg bg-[#5865f2]/40" />
+              <div className="grid grid-cols-[28%_1fr] gap-2">
+                <div className="rounded-lg bg-white/10" />
+                <div className="rounded-lg bg-white/5" />
+              </div>
+            </>
+          ) : preset === "Bottom Dock" ? (
+            <>
+              <div className="grid grid-cols-[28%_1fr] gap-2">
+                <div className="rounded-lg bg-white/10" />
+                <div className="rounded-lg bg-white/5" />
+              </div>
+              <div className="rounded-lg bg-[#5865f2]/40" />
+            </>
+          ) : preset === "Right Dock" ? (
+            <>
+              <div className="rounded-lg bg-white/5" />
+              <div className="rounded-lg bg-white/10" />
+              <div className="rounded-lg bg-[#5865f2]/40" />
+            </>
+          ) : preset === "Compact" ? (
+            <>
+              <div className="rounded-lg bg-[#5865f2]/40" />
+              <div className="rounded-lg bg-white/10" />
+            </>
+          ) : preset === "Floating" ? (
+            <>
+              <div className="rounded-xl bg-[#5865f2]/45 shadow-lg" />
+              <div className="rounded-xl bg-white/10 shadow-lg" />
+              <div className="rounded-xl bg-white/5 shadow-lg" />
+            </>
+          ) : (
+            <>
+              <div className="rounded-lg bg-[#5865f2]/40" />
+              <div className="rounded-lg bg-white/10" />
+              <div className="rounded-lg bg-white/5" />
+            </>
+          )}
+        </div>
+        <p className="mt-2.5 text-center text-xs text-white/60">
+          {de ? "Ränder ziehen zum Anpassen · Doppelklick zum Zurücksetzen" : "Drag edges to resize · Double-click to reset"}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 /** Rows with a picture of the app next to an explanation. */
 export function FeatureRows() {
   const { lang } = useT();
@@ -26,6 +156,8 @@ export function FeatureRows() {
   const rows: { title: string; text: string; points: string[]; picture: ReactNode; tone: string }[] = [
     { title: de ? "Rollen mit Rangfolge" : "Roles with a ranking", text: de ? "Starte einfach wie bei Discord oder schalte Power-Werte frei wie bei TeamSpeak." : "Start simple like Discord or unlock power values like TeamSpeak.", points: de ? ["Ein Schalter pro Recht", "Wer höher steht, darf mehr", "Rollen per Drag & Drop sortieren", "Farben und Verläufe kosten nie etwas"] : ["One switch per permission", "Higher means more power", "Sort roles by drag & drop", "Colours and gradients never cost anything"], picture: <RolesMock />, tone: "#f2f3ff" },
     { title: de ? "Voice, das gut klingt" : "Voice that sounds good", text: de ? "Anrufe und Voice-Channels mit eigenen Sound-Einstellungen und einer Diagnose, wenn es rauscht." : "Calls and voice channels with their own sound settings and a diagnosis when it crackles.", points: de ? ["Lautstärke und Qualität pro Gerät", "Anrufe annehmen, ablehnen oder verpassen", "Verpasste Anrufe stehen im Chat"] : ["Volume and quality per device", "Accept, decline or miss calls", "Missed calls show up in the chat"], picture: <VoiceMock />, tone: "#e3f4ff" },
+    { title: de ? "Streaming (4K 144fps) & WatchTogether" : "Streaming (4K 144fps) & WatchTogether", text: de ? "Direktes GPU-Rendering für scharfe Streams und gemeinsames Schauen ohne Versatz." : "Direct GPU rendering for crisp streams and synchronized watching without drift.", points: de ? ["Bis 4K 144fps mit A/V-Sync und adaptiver Bitrate", "Quelle und Audio live während des Streams wechseln", "WatchTogether mit Warteschlange, Seekbar und Takt-Sync"] : ["Up to 4K 144fps with A/V sync and adaptive bitrate", "Switch source and audio live mid-stream", "WatchTogether with queue, seekbar and clock sync"], picture: <StreamWatchMock />, tone: "#eef2ff" },
+    { title: de ? "Desktop-Workspace nach Maß" : "Desktop workspace built your way", text: de ? "Passe Seitenleisten und Panels frei an – per Drag, Docking oder fertigen Layout-Presets." : "Tailor sidebars and panels freely – by dragging, docking or ready-made layout presets.", points: de ? ["Presets: Classic, Top/Bottom/Right Dock, Compact & Floating", "Breiten per Ziehen anpassen, Doppelklick setzt zurück", "Layout-Auswahl direkt beim ersten Start oder in den Einstellungen"] : ["Presets: Classic, Top/Bottom/Right Dock, Compact & Floating", "Drag edges to resize, double-click to reset", "Layout picker on first install or anytime in settings"], picture: <WorkspaceMock />, tone: "#f4f0ff" },
     { title: de ? "Volt hebt deinen Space" : "Volt lifts your space", text: de ? "Jede Stufe schaltet Emojis, Uploads, Streaming und Entdeckung frei, für alle im Space." : "Each level unlocks emojis, uploads, streaming and discovery for everyone in the space.", points: de ? ["Drei Stufen auf der Phreox-Infrastruktur", "Fünf Stufen auf eigenen Servern", "Farben und Einladungs-URL bleiben frei"] : ["Three levels on the Phreox infrastructure", "Five levels on your own servers", "Colours and invite URL stay free"], picture: <VoltMock />, tone: "#fff4d1" },
   ];
 
@@ -81,7 +213,7 @@ const compare: { label: L; values: string[] }[] = [
 export function CompareTable() {
   const { lang } = useT();
   const [pick, setPick] = useState(2);
-  const heads = [["Basis", "#5865f2"], ["Kit", "#ffb366"], ["Fox", "#ff7a45"], ["Kitsune", "#ff7fae"]];
+  const heads = [[lang === "de" ? "Basis" : "Base", "#5865f2"], ["Kit", "#ffb366"], ["Fox", "#ff7a45"], ["Kitsune", "#ff7fae"]];
 
   return (
     <div className="overflow-x-auto rounded-[2rem] border border-black/10 bg-(--paper) p-3">
@@ -228,12 +360,12 @@ export function SafetyCheck() {
   const { lang } = useT();
   const de = lang === "de";
   const items: L[] = [
-    { de: "Zwei-Faktor-Anmeldung ist aktiv", en: "Two-factor sign-in is on" },
-    { de: "Es gibt einen Regeln-Channel", en: "There is a rules channel" },
-    { de: "Rechte sind nur an Leute vergeben, die sie brauchen", en: "Permissions only go to people who need them" },
+    { de: "Zwei-Faktor-Anmeldung ist aktiv und Backup-Codes sind gesichert", en: "Two-factor sign-in is on and backup codes are saved" },
+    { de: "Downloads werden per SHA-256-Prüfsumme verifiziert (oder über den integrierten Updater installiert)", en: "Downloads are verified via SHA-256 checksum (or installed via the built-in updater)" },
+    { de: "Private Gespräche laufen über Ende-zu-Ende-verschlüsselte DMs (MLS)", en: "Private conversations use end-to-end encrypted DMs (MLS)" },
+    { de: "Es gibt einen Regeln-Channel und Rechte folgen dem Minimalprinzip", en: "There is a rules channel and permissions follow least privilege" },
     { de: "Kicken und Einladen sind auf wenige Rollen begrenzt", en: "Kicking and inviting are limited to a few roles" },
-    { de: "Der Einladungslink steht nur dort, wo ich ihn will", en: "The invite link is only where I want it" },
-    { de: "Ich weiß, wie ich Missbrauch dem Support melde", en: "I know how to report abuse to support" },
+    { de: "Einladungslinks werden kontrolliert geteilt und Missbrauch wird gemeldet", en: "Invite links are shared intentionally and abuse is reported" },
   ];
   const [done, setDone] = useState<boolean[]>(items.map(() => false));
   const count = done.filter(Boolean).length;
@@ -268,13 +400,18 @@ export function VerifyGuide() {
   const de = lang === "de";
   const [os, setOs] = useState(0);
   const [copied, setCopied] = useState(false);
-  const systems: [string, string][] = [["Windows", "certutil -hashfile Phreox-Setup.exe SHA256"], ["macOS", "shasum -a 256 Phreox.dmg"], ["Linux", "sha256sum Phreox.AppImage"]];
+  const systems: [string, string][] = [
+    ["Windows", "certutil -hashfile phreox-*-windows-x64-setup.exe SHA256"],
+    ["macOS", "shasum -a 256 phreox-*-macos-arm64.dmg"],
+    ["Linux", "sha256sum phreox-*-linux-x64.AppImage"],
+    ["Android", "sha256sum phreox-*-android-arm64.apk"],
+  ];
 
   return (
     <div className="rounded-[2rem] border border-black/10 bg-(--paper) p-7 sm:p-10">
       <h3 className="display text-4xl">{de ? "Download prüfen" : "Verify your download"}</h3>
       <p className="mt-2 max-w-2xl text-(--text-washed)">{de ? "Vergleiche die SHA-256-Prüfsumme der Datei mit der oben angegebenen. Stimmen beide überein, ist die Datei unverändert." : "Compare the SHA-256 checksum of the file with the one shown above. If both match, the file is unchanged."}</p>
-      <div className="mt-5 flex gap-2">
+      <div className="mt-5 flex flex-wrap gap-2">
         {systems.map(([name], index) => <button key={name} type="button" onClick={() => setOs(index)} className={`cursor-pointer rounded-full px-4 py-1.5 text-sm font-semibold transition active:scale-95 ${os === index ? "bg-(--violet) text-white" : "bg-black/5 text-(--text-washed)"}`}>{name}</button>)}
       </div>
       <div className="mt-4 flex items-center gap-3 rounded-2xl bg-[#14151c] p-4 font-mono text-sm text-[#d6d9ff]">
@@ -282,6 +419,11 @@ export function VerifyGuide() {
         <code key={os} className="arrive min-w-0 flex-1 overflow-x-auto whitespace-nowrap">{systems[os][1]}</code>
         <button type="button" onClick={() => { void navigator.clipboard.writeText(systems[os][1]); setCopied(true); setTimeout(() => setCopied(false), 1600); }} className="cursor-pointer rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-white transition hover:bg-white/20 active:scale-95">{copied ? `✓ ${de ? "Kopiert" : "Copied"}` : de ? "Kopieren" : "Copy"}</button>
       </div>
+      <p className="mt-4 text-sm text-(--text-washed)">
+        {de
+          ? "Hinweis: Die integrierten Updater der Desktop- und Android-App prüfen die SHA-256-Prüfsumme vor jeder Installation automatisch."
+          : "Note: The built-in desktop and Android updaters also verify the SHA-256 checksum automatically before installing."}
+      </p>
     </div>
   );
 }

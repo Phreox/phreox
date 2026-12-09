@@ -64,11 +64,14 @@ const features: { icon: IconName; title: L; text: L }[] = [
   { icon: "spaces", title: { de: "Spaces", en: "Spaces" }, text: { de: "Kategorien, Text-, Ankündigungs- und Voice-Channels, per Drag & Drop sortiert. Logo, Banner und eigener Einladungslink.", en: "Categories, text, announcement and voice channels, sorted by drag & drop. Logo, banner and your own invite link." } },
   { icon: "roles", title: { de: "Rollen & Rechte", en: "Roles & permissions" }, text: { de: "Einfache Schalter oder Power-Werte wie bei TeamSpeak. Farben und Verläufe sind immer gratis.", en: "Simple switches or TeamSpeak-style power values. Colours and gradients are always free." } },
   { icon: "voice", title: { de: "Voice & Anrufe", en: "Voice & calls" }, text: { de: "Lautstärke und Qualität pro Gerät, eine Diagnose bei Rauschen, verpasste Anrufe im Chat.", en: "Volume and quality per device, a diagnosis for noise, missed calls in the chat." } },
+  { icon: "rocket", title: { de: "Streaming bis 4K 144fps", en: "Streaming up to 4K 144fps" }, text: { de: "Direktes GPU-Rendering mit A/V-Sync, adaptiver Bitrate sowie Live-Wechsel von Quelle und Audio.", en: "Direct GPU rendering with A/V sync, adaptive bitrate and live source & audio switching." } },
+  { icon: "users", title: { de: "WatchTogether", en: "WatchTogether" }, text: { de: "Gemeinsam synchron schauen mit Warteschlange, Seekbar, Takt- und Audio-Synchronisation.", en: "Watch together in sync with a shared queue, seekbar, clock and audio sync." } },
+  { icon: "pin", title: { de: "Desktop-Layouts & Docking", en: "Desktop layouts & docking" }, text: { de: "Seitenleisten und Panels per Ziehen anpassen, frei andocken und aus Presets wie Classic, Top/Bottom/Right Dock, Compact oder Floating wählen – schon beim ersten Start.", en: "Resize sidebars and panels by dragging, dock rails and panels freely, and pick presets like Classic, Top/Bottom/Right Dock, Compact or Floating – right from first install." } },
+  { icon: "open", title: { de: "Nativ in Rust", en: "Built natively in Rust" }, text: { de: "Native Desktop-App, lokales Backend und Android-App ohne Electron oder gebündelte JVM: schneller Start, minimaler RAM- und VRAM-Verbrauch.", en: "Native desktop app, local backend and Android app with no Electron or bundled JVM: fast startup, minimal RAM and VRAM usage." } },
   { icon: "bolt", title: { de: "Volt", en: "Volt" }, text: { de: "Spaces sammeln Volt und schalten Emojis, Uploads, Streaming und Sprachqualität frei.", en: "Spaces collect Volt and unlock emojis, uploads, streaming and voice quality." } },
   { icon: "globe", title: { de: "Überall", en: "Everywhere" }, text: { de: "Windows, macOS, Linux, Android und im Browser mit demselben Account.", en: "Windows, macOS, Linux, Android and the browser with the same account." } },
-  { icon: "lock", title: { de: "Konto-Schutz", en: "Account security" }, text: { de: "Zwei-Faktor-Anmeldung schützt dein Konto zusätzlich.", en: "Two-factor sign-in protects your account further." } },
+  { icon: "lock", title: { de: "Privatsphäre & Schutz", en: "Privacy & security" }, text: { de: "Ende-zu-Ende-verschlüsselte DMs (MLS), Zwei-Faktor-Anmeldung und SHA-256-geprüfte Updates.", en: "End-to-end encrypted DMs (MLS), two-factor sign-in and SHA-256 verified updates." } },
   { icon: "palette", title: { de: "Dein Stil", en: "Your style" }, text: { de: "Rollenfarben, Verläufe und Bilder machen deinen Space unverwechselbar.", en: "Role colours, gradients and images make your space stand out." } },
-  { icon: "megaphone", title: { de: "Ankündigungen", en: "Announcements" }, text: { de: "Willkommens- und Ankündigungs-Channels halten alle auf dem Laufenden.", en: "Welcome and announcement channels keep everyone in the loop." } },
 ];
 
 export function Features() {
@@ -85,7 +88,7 @@ export function Features() {
       <div className="mx-auto mt-24 max-w-[84rem] px-5">
         <InView>
           <h2 className="display text-[clamp(2.4rem,5.5vw,4.5rem)]">{de ? "Im Detail gebaut" : "Crafted in detail"}</h2>
-          <p className="mt-3 max-w-2xl text-lg text-(--text-washed)">{de ? "Echte Werkzeuge für deine Community: Voice-Qualität, Rollenhierarchie und Space-Energie." : "Real tools for your community: voice quality, role hierarchy and space energy."}</p>
+          <p className="mt-3 max-w-2xl text-lg text-(--text-washed)">{de ? "Echte Werkzeuge für deine Community: Voice, 4K-Streaming, WatchTogether, flexible Desktop-Layouts, Rollenhierarchie und Space-Energie." : "Real tools for your community: voice, 4K streaming, WatchTogether, flexible desktop layouts, role hierarchy and space energy."}</p>
         </InView>
       </div>
       <FeatureRows />
@@ -124,12 +127,12 @@ export function Safety() {
       <Banner title={de ? "Sicher zusammen" : "Safe together"} text={de ? "Werkzeuge und Tipps, damit sich in deinem Space alle wohlfühlen." : "Tools and tips so that everyone feels at home in your space."} />
       <div className="mx-auto mt-16 max-w-[84rem] px-5">
         <Cards items={[
-          { icon: "lock", title: { de: "Zwei-Faktor-Anmeldung", en: "Two-factor sign-in" }, text: { de: "Schütze dein Konto mit einem zweiten Faktor.", en: "Protect your account with a second factor." } },
+          { icon: "lock", title: { de: "Ende-zu-Ende-verschlüsselte DMs (MLS)", en: "End-to-end encrypted DMs (MLS)" }, text: { de: "Direktnachrichten werden mit MLS (Messaging Layer Security) Ende-zu-Ende verschlüsselt.", en: "Direct messages are end-to-end encrypted using MLS (Messaging Layer Security)." } },
+          { icon: "download", title: { de: "SHA-256-geprüfte Updates", en: "SHA-256 verified updates" }, text: { de: "Alle Downloads und automatischen Updates auf Desktop und Android werden vor der Installation per SHA-256-Prüfsumme verifiziert.", en: "All downloads and automatic desktop & Android updates are verified with their SHA-256 checksum before installing." } },
+          { icon: "check", title: { de: "Zwei-Faktor-Anmeldung", en: "Two-factor sign-in" }, text: { de: "Schütze dein Konto zusätzlich mit einem zweiten Faktor und Backup-Codes.", en: "Protect your account with a second factor and backup codes." } },
           { icon: "roles", title: { de: "Rollen & Rechte", en: "Roles & permissions" }, text: { de: "Gib nur die Rechte, die jemand braucht. Mitglieder kicken und Einladungen verwalten kannst du gezielt vergeben.", en: "Only give the permissions someone needs. Kicking members and managing invites can be assigned precisely." } },
-          { icon: "users", title: { de: "Einladungen kontrollieren", en: "Control invites" }, text: { de: "Teile Einladungslinks nur dort, wo du es willst.", en: "Share invite links only where you want to." } },
+          { icon: "book", title: { de: "Regeln & Einladungen", en: "Rules & invites" }, text: { de: "Nutze den Regeln-Channel für klare Spielregeln und teile Einladungslinks nur dort, wo du es willst.", en: "Use a rules channel for clear ground rules and share invite links only where you want to." } },
           { icon: "megaphone", title: { de: "Probleme melden", en: "Report problems" }, text: { de: "Melde Missbrauch dem Support, wir schauen es uns an.", en: "Report abuse to support and we will look into it." }, to: "/support" },
-          { icon: "book", title: { de: "Regeln für deinen Space", en: "Rules for your space" }, text: { de: "Nutze den Regeln-Channel, damit alle die Spielregeln kennen.", en: "Use a rules channel so everyone knows the ground rules." } },
-          { icon: "sparkles", title: { de: "Fair für alle", en: "Fair for everyone" }, text: { de: "Wichtige Funktionen wie Farben und Einladungs-URL bleiben kostenlos.", en: "Key features such as colours and invite URLs stay free." } },
         ]} />
       </div>
 
@@ -167,7 +170,7 @@ export function About() {
     ["100%", de ? "Werbefrei" : "Ad-free", de ? "Keine Tracker, keine Banner, kein Datenverkauf" : "No tracking, no banners, no data selling"],
     ["0 €", de ? "Basis-Kosten" : "Base cost", de ? "Rollenfarben, Channels und Voice bleiben für alle frei" : "Role colors, channels and voice stay free for everyone"],
     ["5", de ? "Plattformen" : "Platforms", de ? "Windows, macOS, Linux, Android und moderner Web-Browser" : "Windows, macOS, Linux, Android and modern web browser"],
-    ["4K", de ? "Streaming-Qualität" : "Stream quality", de ? "Kristallklarer Sound und scharfe Streams für Spaces" : "Crystal-clear sound and sharp streams for spaces"],
+    ["4K 144", de ? "GPU-Streaming" : "GPU streaming", de ? "GPU-beschleunigtes Streaming bis 4K 144fps mit A/V-Sync" : "GPU-accelerated streaming up to 4K 144fps with A/V sync"],
   ];
 
   return (
@@ -202,9 +205,9 @@ export function About() {
         text={de ? "Warum wir Phreox bauen und wie wir uns von klassischen Plattformen unterscheiden." : "Why we build Phreox and how we differ from traditional platforms."}
       >
         <Steps items={[
-          { icon: "sparkles", title: { de: "Keine Paywalls fürs Wesentliche", en: "No paywalls on essentials" }, text: { de: "Wer seinem Rang eine Farbe oder einen Verlauf geben will, zahlt dafür keinen Cent. Individualität gehört allen.", en: "Anyone wanting a role color or gradient pays nothing. Customization belongs to everyone." } },
-          { icon: "spaces", title: { de: "Freiheit durch Self-Hosting", en: "Freedom through self-hosting" }, text: { de: "Lass deinen Space auf eigenen Servern laufen, mit bis zu 5 Stufen und maximaler Bandbreite.", en: "Run your space on your own servers with up to 5 tiers and maximum bandwidth." } },
-          { icon: "lock", title: { de: "Ehrliche Privatsphäre", en: "Honest privacy" }, text: { de: "Keine undurchsichtigen Algorithmen, kein Tracking für Werbenetzwerke und voller Schutz mit 2FA.", en: "No opaque algorithms, no ad tracking and complete protection with 2FA." } },
+          { icon: "open", title: { de: "Nativ in Rust, ohne Ballast", en: "Native Rust, zero bloat" }, text: { de: "Desktop-App, lokales Backend und Android-App laufen nativ in Rust – kein Electron, keine gebündelte JVM, schneller Start und wenig RAM- und VRAM-Verbrauch.", en: "Desktop app, local backend and Android app run natively in Rust – no Electron, no bundled JVM, fast startup and low RAM & VRAM usage." } },
+          { icon: "sparkles", title: { de: "Fair & Self-Hosting-fähig", en: "Fair & self-hostable" }, text: { de: "Rollenfarben, Verläufe und Einladungslinks bleiben kostenlos. Auf eigenen Servern laufen Spaces mit bis zu 5 Stufen und 4K 144fps.", en: "Role colours, gradients and invite links stay free. On your own servers, spaces run with up to 5 tiers and 4K 144fps." } },
+          { icon: "lock", title: { de: "Ehrliche Privatsphäre", en: "Honest privacy" }, text: { de: "Keine Werbe-Tracker, Ende-zu-Ende-verschlüsselte DMs (MLS), 2FA und SHA-256-geprüfte Updates.", en: "No ad tracking, end-to-end encrypted DMs (MLS), 2FA and SHA-256 verified updates." } },
         ]} />
       </Section>
 
@@ -247,9 +250,9 @@ export function NotFound() {
 }
 
 const ember = [
-  { name: "Kit", color: "#ffb366", price: "2,99", tag: { de: "Mehr Platz für den Alltag.", en: "More room for everyday life." }, perks: { de: ["20 Spaces beitreten, 3 eigene", "100 eigene Emojis", "Streaming bis 1080p60 (bald)", "Uploads bis 50 MB", "Bilder bis 1920px", "2 Volt pro Monat", "Nachrichten bis 2500 Zeichen", "Abzeichen „Kit“ auf deinem Profil"], en: ["Join 20 spaces, own 3", "100 custom emojis", "Streaming up to 1080p60 (soon)", "Uploads up to 50 MB", "Images up to 1920px", "2 Volt per month", "Messages up to 2500 characters", "“Kit” badge on your profile"] } },
-  { name: "Fox", color: "#ff7a45", price: "5,99", popular: true, tag: { de: "Für alle, die Spaces und Communities bauen.", en: "For everyone who builds spaces and communities." }, perks: { de: ["50 Spaces beitreten, 10 eigene", "150 eigene Emojis", "Streaming bis 2K60 (bald)", "Uploads bis 100 MB", "Bilder bis 2560px", "3 Volt pro Monat", "Nachrichten bis 3000 Zeichen", "Abzeichen „Fox“ auf deinem Profil"], en: ["Join 50 spaces, own 10", "150 custom emojis", "Streaming up to 2K60 (soon)", "Uploads up to 100 MB", "Images up to 2560px", "3 Volt per month", "Messages up to 3000 characters", "“Fox” badge on your profile"] } },
-  { name: "Kitsune", color: "#ff7fae", price: "9,99", tag: { de: "Für Streamer: alles auf Maximum, bis 4K60.", en: "For streamers: everything at maximum, up to 4K60." }, perks: { de: ["100 Spaces beitreten, 25 eigene", "200 eigene Emojis", "Streaming bis 4K60 (bald)", "Uploads bis 500 MB", "Bilder bis 3840px", "4 Volt pro Monat", "Nachrichten bis 4000 Zeichen", "Abzeichen „Kitsune“ auf deinem Profil", "Zwei Erinnerungsstücke: Neun Schweife und Kitsune-Aura"], en: ["Join 100 spaces, own 25", "200 custom emojis", "Streaming up to 4K60 (soon)", "Uploads up to 500 MB", "Images up to 3840px", "4 Volt per month", "Messages up to 4000 characters", "“Kitsune” badge on your profile", "Two keepsakes: Nine Tails and Kitsune aura"] } },
+  { name: "Kit", color: "#ffb366", price: "2,99", tag: { de: "Mehr Platz für den Alltag.", en: "More room for everyday life." }, perks: { de: ["20 Spaces beitreten, 3 eigene", "100 eigene Emojis", "Streaming bis 1080p60", "Uploads bis 50 MB", "Bilder bis 1920px", "2 Volt pro Monat", "Nachrichten bis 2500 Zeichen", "Abzeichen „Kit“ auf deinem Profil"], en: ["Join 20 spaces, own 3", "100 custom emojis", "Streaming up to 1080p60", "Uploads up to 50 MB", "Images up to 1920px", "2 Volt per month", "Messages up to 2500 characters", "“Kit” badge on your profile"] } },
+  { name: "Fox", color: "#ff7a45", price: "5,99", popular: true, tag: { de: "Für alle, die Spaces und Communities bauen.", en: "For everyone who builds spaces and communities." }, perks: { de: ["50 Spaces beitreten, 10 eigene", "150 eigene Emojis", "Streaming bis 2K60", "Uploads bis 100 MB", "Bilder bis 2560px", "3 Volt pro Monat", "Nachrichten bis 3000 Zeichen", "Abzeichen „Fox“ auf deinem Profil"], en: ["Join 50 spaces, own 10", "150 custom emojis", "Streaming up to 2K60", "Uploads up to 100 MB", "Images up to 2560px", "3 Volt per month", "Messages up to 3000 characters", "“Fox” badge on your profile"] } },
+  { name: "Kitsune", color: "#ff7fae", price: "9,99", tag: { de: "Für Streamer: alles auf Maximum, bis 4K60.", en: "For streamers: everything at maximum, up to 4K60." }, perks: { de: ["100 Spaces beitreten, 25 eigene", "200 eigene Emojis", "Streaming bis 4K60", "Uploads bis 500 MB", "Bilder bis 3840px", "4 Volt pro Monat", "Nachrichten bis 4000 Zeichen", "Abzeichen „Kitsune“ auf deinem Profil", "Zwei Erinnerungsstücke: Neun Schweife und Kitsune-Aura"], en: ["Join 100 spaces, own 25", "200 custom emojis", "Streaming up to 4K60", "Uploads up to 500 MB", "Images up to 3840px", "4 Volt per month", "Messages up to 4000 characters", "“Kitsune” badge on your profile", "Two keepsakes: Nine Tails and Kitsune aura"] } },
 ];
 
 const levels = [

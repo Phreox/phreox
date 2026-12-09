@@ -36,17 +36,19 @@ const roleName = "bg-clip-text text-transparent font-semibold";
 // ---- the hero: a space with a conversation that plays out once ----------------------------------------------------
 
 export function AppWindow() {
-  const { t } = useT();
+  const { lang } = useT();
+  const de = lang === "de";
+  const general = de ? "allgemein" : "general";
   const spaces: [string, string][] = [["P", "#835afc"], ["B", "#ff7a90"], ["N", "#5fd4ff"], ["Z", "#ffd84a"]];
   const channels: { group: string; items: { name: string; icon: "hash" | "megaphone" | "speaker"; on?: boolean; users?: [string, string, boolean][] }[] }[] = [
-    { group: "Willkommen", items: [{ name: "willkommen", icon: "megaphone" }, { name: "regeln", icon: "hash" }] },
-    { group: "Chat", items: [{ name: "allgemein", icon: "hash", on: true }, { name: "projekte", icon: "hash" }, { name: "memes", icon: "hash" }] },
-    { group: "Voice", items: [{ name: "Lounge", icon: "speaker", users: [["L", "#ff7a90", true], ["J", "#5fd4ff", false]] }, { name: "Zocken", icon: "speaker" }] },
+    { group: de ? "Willkommen" : "Welcome", items: [{ name: de ? "willkommen" : "welcome", icon: "megaphone" }, { name: de ? "regeln" : "rules", icon: "hash" }] },
+    { group: "Chat", items: [{ name: general, icon: "hash", on: true }, { name: de ? "projekte" : "projects", icon: "hash" }, { name: "memes", icon: "hash" }] },
+    { group: "Voice", items: [{ name: "Lounge", icon: "speaker", users: [["L", "#ff7a90", true], ["J", "#5fd4ff", false]] }, { name: de ? "Zocken" : "Gaming", icon: "speaker" }] },
   ];
-  const members: [string, string, string, string][] = [["Lena", "#ff7a90", "L", "Lead"], ["Jonas", "#5fd4ff", "J", "Developer"], ["Mira", "#c9b9ff", "M", "Developer"], ["Tom", "#ffd84a", "T", "Mitglieder"]];
+  const members: [string, string, string, string][] = [["Lena", "#ff7a90", "L", "Lead"], ["Jonas", "#5fd4ff", "J", "Developer"], ["Mira", "#c9b9ff", "M", "Developer"], ["Tom", "#ffd84a", "T", de ? "Mitglieder" : "Members"]];
 
   return (
-    <Frame label="Phreox: ein Space mit Channels, Chat und Mitgliedern" className="flex h-[27rem] sm:h-[31rem] text-sm">
+    <Frame label={de ? "Phreox: ein Space mit Channels, Chat und Mitgliedern" : "Phreox: a space with channels, chat and members"} className="flex h-[27rem] sm:h-[31rem] text-sm">
       <div className="hidden w-16 shrink-0 flex-col items-center gap-3 bg-(--background-darkend) py-4 sm:flex">
         {spaces.map(([letter, color], index) => (
           <span key={letter} className={`grid size-11 place-items-center font-bold text-[#0b0b12] ${index === 0 ? "rounded-2xl" : "rounded-full opacity-75"}`} style={{ background: color }}>{letter}</span>
@@ -75,14 +77,14 @@ export function AppWindow() {
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col bg-(--background-dark)">
-        <p className="flex h-12 shrink-0 items-center gap-2 border-b border-(--border-dark) px-4 font-semibold"><Icon name="hash" className="size-4 opacity-60" />allgemein</p>
+        <p className="flex h-12 shrink-0 items-center gap-2 border-b border-(--border-dark) px-4 font-semibold"><Icon name="hash" className="size-4 opacity-60" />{general}</p>
 
         <div className="flex flex-1 flex-col justify-end gap-4 overflow-hidden p-4">
           <div className="arrive flex gap-3" style={{ animationDelay: "0.5s" }}>
             <Avatar letter="L" color="#ff7a90" />
             <div className="min-w-0">
               <p className="flex items-baseline gap-2"><span className={roleName} style={{ backgroundImage: "linear-gradient(90deg, #ff7a90, #ffd84a)" }}>Lena</span><span className="text-xs text-(--text-dark)">19:42</span></p>
-              <p className="text-(--text-washed)">Banner und Rollen-Verläufe sind drin. Schaut mal 👀</p>
+              <p className="text-(--text-washed)">{de ? "Banner und Rollen-Verläufe sind drin. Schaut mal 👀" : "Banners and role gradients are in. Take a look 👀"}</p>
             </div>
           </div>
 
@@ -90,7 +92,7 @@ export function AppWindow() {
             <Avatar letter="J" color="#5fd4ff" />
             <div className="min-w-0">
               <p className="flex items-baseline gap-2"><span className="font-semibold text-[#5fd4ff]">Jonas</span><span className="text-xs text-(--text-dark)">19:43</span></p>
-              <p className="text-(--text-washed)"><strong className="text-white">Release-Abend</strong> um 20 Uhr im Voice?</p>
+              <p className="text-(--text-washed)">{de ? <><strong className="text-white">Release-Abend</strong> um 20 Uhr im Voice?</> : <><strong className="text-white">Release night</strong> at 8 pm in voice?</>}</p>
               <p className="mt-1.5 flex gap-1.5 text-xs"><span className="rounded-full border border-(--violet) bg-(--violet)/20 px-2 py-0.5">🎉 4</span><span className="rounded-full border border-(--border-panel) px-2 py-0.5">👍 2</span></p>
             </div>
           </div>
@@ -99,17 +101,17 @@ export function AppWindow() {
             <Avatar letter="M" color="#c9b9ff" />
             <div className="min-w-0">
               <p className="flex items-baseline gap-2"><span className="font-semibold text-[#c9b9ff]">Mira</span><span className="text-xs text-(--text-dark)">19:44</span></p>
-              <p className="mb-0.5 truncate border-l-2 border-(--border-raised) pl-2 text-xs text-(--text-dark)">Jonas: Release-Abend um 20 Uhr im Voice?</p>
-              <p className="text-(--text-washed)">Bin dabei! Snacks bringe ich auch mit: <span className="rounded bg-(--background-raised) px-1.5 text-transparent select-none">Nachos mit Käse</span></p>
+              <p className="mb-0.5 truncate border-l-2 border-(--border-raised) pl-2 text-xs text-(--text-dark)">{de ? "Jonas: Release-Abend um 20 Uhr im Voice?" : "Jonas: Release night at 8 pm in voice?"}</p>
+              <p className="text-(--text-washed)">{de ? "Bin dabei! Snacks bringe ich auch mit: " : "I'm in! Bringing snacks too: "}<span className="rounded bg-(--background-raised) px-1.5 text-transparent select-none">{de ? "Nachos mit Käse" : "Nachos with cheese"}</span></p>
             </div>
           </div>
 
           <div className="arrive flex items-center gap-2 text-xs text-(--text-dark)" style={{ animationDelay: "3.8s" }}>
             <span className="flex gap-1">{[0, 1, 2].map((dot) => <span key={dot} className="bar size-1.5 rounded-full bg-(--text-dark)" style={{ animationDelay: `${dot * 0.15}s` }} />)}</span>
-            Tom tippt …
+            {de ? "Tom tippt …" : "Tom is typing …"}
           </div>
 
-          <p className="flex h-11 shrink-0 items-center rounded-xl border border-(--border-surface) bg-(--background-surface) px-4 text-(--text-dark)">Nachricht an #allgemein</p>
+          <p className="flex h-11 shrink-0 items-center rounded-xl border border-(--border-surface) bg-(--background-surface) px-4 text-(--text-dark)">{de ? `Nachricht an #${general}` : `Message #${general}`}</p>
         </div>
       </div>
 
@@ -125,15 +127,16 @@ export function AppWindow() {
 // ---- roles: simple switches or power values ------------------------------------------------------------------------
 
 export function RolesMock() {
-  const { t } = useT();
+  const { t, lang } = useT();
+  const de = lang === "de";
   const [advanced, setAdvanced] = useState(false);
   const [on, setOn] = useState<Record<string, boolean>>({ manage: false, kick: true, invite: true, write: true });
   const [power, setPower] = useState<Record<string, number>>({ manage: 90, kick: 60, invite: 10, write: 0 });
-  const roles: [string, string, string | null, number][] = [["Lead", "#ff7a90", "linear-gradient(90deg, #ff7a90, #ffd84a)", 1], ["Developer", "#5fd4ff", null, 2], ["Moderator", "#ffb86b", null, 3], ["Mitglieder", "#8e91aa", null, 38]];
+  const roles: [string, string, string | null, number][] = [["Lead", "#ff7a90", "linear-gradient(90deg, #ff7a90, #ffd84a)", 1], ["Developer", "#5fd4ff", null, 2], ["Moderator", "#ffb86b", null, 3], [de ? "Mitglieder" : "Members", "#8e91aa", null, 38]];
   const rights = ["manage", "kick", "invite", "write"] as const;
 
   return (
-    <Frame label="Phreox: Rollen bearbeiten" className="grid text-sm sm:grid-cols-[13rem_1fr]">
+    <Frame label={de ? "Phreox: Rollen bearbeiten" : "Phreox: edit roles"} className="grid text-sm sm:grid-cols-[13rem_1fr]">
       <div className="flex flex-col gap-1 border-b border-(--border-dark) bg-(--background-surface) p-3 sm:border-r sm:border-b-0">
         {roles.map(([name, color, gradient, count], index) => (
           <p key={name} className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 ${index === 1 ? "bg-(--background-raised)" : ""}`}>
@@ -190,11 +193,12 @@ export function RolesMock() {
 // ---- voice ------------------------------------------------------------------------------------------------------------
 
 export function VoiceMock() {
-  const { t } = useT();
+  const { t, lang } = useT();
+  const de = lang === "de";
   const people: [string, string, string, boolean][] = [["Lena", "#ff7a90", "L", true], ["Jonas", "#5fd4ff", "J", false], ["Mira", "#c9b9ff", "M", true], ["Tom", "#ffd84a", "T", false]];
 
   return (
-    <Frame label="Phreox: ein Voice-Channel" className="text-sm">
+    <Frame label={de ? "Phreox: ein Voice-Channel" : "Phreox: a voice channel"} className="text-sm">
       <p className="flex items-center gap-2 border-b border-(--border-dark) px-4 py-3 font-semibold"><Icon name="speaker" className="size-4 opacity-60" />Lounge</p>
 
       <div className="grid grid-cols-2 gap-3 p-4">
@@ -213,7 +217,7 @@ export function VoiceMock() {
         <span className="grid size-10 place-items-center rounded-full bg-(--background-raised)"><Icon name="headphones" className="size-5" /></span>
         <span className="grid h-10 w-14 place-items-center rounded-full bg-[#e5434f]"><Icon name="phoneOff" className="size-5" /></span>
         <span className="ml-2 hidden flex-1 gap-3 sm:flex" aria-hidden="true">
-          {[["Lautstärke", "w-3/4"], ["Qualität", "w-1/2"]].map(([label, width]) => (
+          {[[de ? "Lautstärke" : "Volume", "w-3/4"], [de ? "Qualität" : "Quality", "w-1/2"]].map(([label, width]) => (
             <span key={label} className="flex-1 text-xs text-(--text-dark)">{label}<span className="mt-1 block h-1.5 rounded-full bg-(--background-raised)"><span className={`block h-full rounded-full bg-(--violet) ${width}`} /></span></span>
           ))}
         </span>
@@ -230,7 +234,7 @@ const levels = [
   { emojis: 100, stream: "1080p60", upload: 50, voice: 128 },
   { emojis: 150, stream: "1440p60", upload: 100, voice: 192 },
   { emojis: 250, stream: "2160p30", upload: 250, voice: 256 },
-  { emojis: 500, stream: "2160p60", upload: 500, voice: 384 },
+  { emojis: 500, stream: "2160p144", upload: 500, voice: 384 },
 ];
 
 export function VoltMock() {

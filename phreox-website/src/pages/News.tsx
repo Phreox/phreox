@@ -36,9 +36,11 @@ export function NewsList() {
 
   const categories = [
     { id: "all", label: de ? "Alle Beiträge" : "All posts" },
-    { id: "release", label: "Release" },
-    { id: "update", label: "Update" },
-    { id: "community", label: "Community" },
+    { id: "release", label: t("cat.release") },
+    { id: "update", label: t("cat.update") },
+    { id: "community", label: t("cat.community") },
+    { id: "maintenance", label: t("cat.maintenance") },
+    { id: "announcement", label: t("cat.announcement") },
   ];
 
   const filtered = useMemo(() => {

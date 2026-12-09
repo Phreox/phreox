@@ -72,7 +72,7 @@ function Latest() {
         <Link to="/news" className="font-semibold text-(--violet-deep) hover:underline">{t("news.more")}</Link>
       </div>
 
-      <ul className="mt-8 divide-y divide-white/10 border-y border-white/10">
+      <ul className="mt-8 divide-y divide-black/10 border-y border-black/10">
         {posts.map((post) => (
           <li key={post.id}>
             <Link to={`/news/${post.id}`} className="group grid gap-1 py-6 sm:grid-cols-[10rem_1fr] sm:gap-8">
@@ -97,8 +97,8 @@ const places: { icon: IconName; name: TextKey | "browser"; to: string }[] = [
   { icon: "globe", name: "browser", to: "https://phreox.talk" },
 ];
 
-const features: IconName[] = ["chat", "spaces", "roles", "voice", "bolt", "globe"];
-const colors = ["#5865f2", "#eb459f", "#3ba55d", "#f0a020", "#7a5af8", "#0ea5e9"];
+const features: IconName[] = ["chat", "spaces", "roles", "voice", "bolt", "globe", "sparkles", "palette", "rocket"];
+const colors = ["#5865f2", "#eb459f", "#3ba55d", "#f0a020", "#7a5af8", "#0ea5e9", "#ef4444", "#14b8a6", "#f97316"];
 
 export function Home() {
   const { t } = useT();
@@ -130,7 +130,7 @@ export function Home() {
 
       <section className="mx-auto mt-24 max-w-[84rem] px-5">
         <h2 className="display text-center text-[clamp(2.4rem,5.5vw,4.5rem)]">{t("feat.title")}</h2>
-        <ul className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="mt-12 grid gap-5 sm:grid-cols-2 md:grid-cols-3">
           {features.map((icon, index) => (
             <InView as="li" key={icon} delay={(index % 3) * 90}><Glow className="lift h-full rounded-3xl border border-black/10 bg-(--paper) p-7">
               <span className="flex size-14 items-center justify-center rounded-2xl text-white" style={{ background: colors[index] }}><Icon name={icon} className="size-8" /></span>
@@ -150,7 +150,7 @@ export function Home() {
           <RolesMock />
         </Stage>
 
-        <Stage tone="night" title="voice.title" text="voice.text" points={["voice.p1", "voice.p2"]}>
+        <Stage tone="night" title="voice.title" text="voice.text" points={["voice.p1", "voice.p2", "voice.p3"]}>
           <VoiceMock />
         </Stage>
 
@@ -169,7 +169,7 @@ export function Home() {
           <p className="mt-5 max-w-[34rem] text-lg text-(--text-washed)">{t("where.text")}</p>
         </div>
 
-        <ul className="divide-y divide-white/10 border-y border-white/10">
+        <ul className="divide-y divide-black/10 border-y border-black/10">
           {places.map((place) => {
             const inner = (
               <>
@@ -210,15 +210,17 @@ export function Home() {
 
 /** The channels of a space as a picture: categories, text and voice, a drag handle and the invite link. */
 function SpacesPicture() {
-  const rows: { icon: IconName; name: string; hint?: string }[][] = [
-    [{ icon: "megaphone", name: "willkommen" }, { icon: "hash", name: "regeln" }],
-    [{ icon: "hash", name: "allgemein" }, { icon: "hash", name: "projekte" }, { icon: "hash", name: "memes" }],
-    [{ icon: "speaker", name: "Lounge", hint: "2" }, { icon: "speaker", name: "Zocken" }],
+  const { lang } = useT();
+  const de = lang === "de";
+  const rows: { icon: IconName; name: string; hint?: string; active?: boolean }[][] = [
+    [{ icon: "megaphone", name: de ? "willkommen" : "welcome" }, { icon: "hash", name: de ? "regeln" : "rules" }],
+    [{ icon: "hash", name: de ? "allgemein" : "general" }, { icon: "hash", name: de ? "projekte" : "projects", active: true }, { icon: "hash", name: "memes" }],
+    [{ icon: "speaker", name: "Lounge", hint: "2" }, { icon: "speaker", name: de ? "Zocken" : "Gaming" }],
   ];
-  const groups = ["Willkommen", "Chat", "Voice"];
+  const groups = [de ? "Willkommen" : "Welcome", "Chat", "Voice"];
 
   return (
-    <div role="img" aria-label="Phreox: Channels in Kategorien" className="overflow-hidden rounded-3xl border border-(--border-panel) bg-(--background-dark) text-sm text-(--text-default) shadow-[0_40px_90px_-30px_rgb(0_0_0/0.6)]">
+    <div role="img" aria-label={de ? "Phreox: Channels in Kategorien" : "Phreox: channels in categories"} className="overflow-hidden rounded-3xl border border-(--border-panel) bg-(--background-dark) text-sm text-(--text-default) shadow-[0_40px_90px_-30px_rgb(0_0_0/0.6)]">
       <div className="flex h-28 items-end justify-between p-4" style={{ background: "linear-gradient(135deg, #5b34d6, #ff7a90)" }}>
         <span className="display text-3xl">BlueNet</span>
         <span className="rounded-lg bg-black/35 px-2.5 py-1 text-xs">phreox.talk/bluenet</span>
@@ -229,7 +231,7 @@ function SpacesPicture() {
           <div key={groups[index]} className="flex flex-col gap-0.5">
             <p className="px-2 pb-1 text-xs font-semibold text-(--text-dark)">{groups[index]}</p>
             {items.map((item) => (
-              <p key={item.name} className={`flex items-center gap-2.5 rounded-lg px-2 py-1.5 ${item.name === "projekte" ? "bg-(--background-raised) shadow-lg ring-1 ring-(--violet)" : "text-(--text-washed)"}`}>
+              <p key={item.name} className={`flex items-center gap-2.5 rounded-lg px-2 py-1.5 ${item.active ? "bg-(--background-raised) shadow-lg ring-1 ring-(--violet)" : "text-(--text-washed)"}`}>
                 <span className="text-(--text-dark)" aria-hidden="true">⠿</span>
                 <Icon name={item.icon} className="size-4 opacity-70" />{item.name}
                 {item.hint && <span className="ml-auto rounded-full bg-(--background-raised) px-2 text-xs">{item.hint}</span>}

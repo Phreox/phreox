@@ -36,6 +36,25 @@ const faqs: FaqItem[] = [
     },
   },
   {
+    id: "voice-streaming",
+    cat: "voice",
+    q: { de: "Wie funktioniert Streaming bis 4K 144fps und der Live-Quellenwechsel?", en: "How does 4K 144fps streaming and live source switching work?" },
+    a: {
+      de: "Phreox nutzt direktes GPU-Decoding und -Rendering mit A/V-Sync und adaptiver Bitrate – bis 4K60 in der Cloud (Ember Kitsune) und bis 4K 144fps auf eigenen Servern. Während eines laufenden Streams kannst du Monitor, Fenster und Audioquelle jederzeit live wechseln, ohne den Stream neu zu starten.",
+      en: "Phreox uses direct GPU decoding and rendering with A/V sync and adaptive bitrate – up to 4K60 on Phreox infrastructure (Ember Kitsune) and up to 4K 144fps on self-hosted servers. While streaming, you can switch monitor, window and audio source live without restarting the stream.",
+    },
+    tip: { de: "Tipp: Halte deine GPU-Treiber aktuell, damit Hardware-Encoding und -Decoding genutzt werden.", en: "Tip: Keep your GPU drivers up to date so hardware encoding and decoding are used." },
+  },
+  {
+    id: "voice-watchtogether",
+    cat: "voice",
+    q: { de: "Wie nutze ich WatchTogether mit meiner Gruppe?", en: "How do I use WatchTogether with my group?" },
+    a: {
+      de: "Starte WatchTogether direkt im Voice-Channel, füge Medien zur gemeinsamen Warteschlange hinzu und steuere Wiedergabe sowie Seekbar gemeinsam. Takt- und Audio-Synchronisation halten alle Zuschauer automatisch im gleichen Moment.",
+      en: "Launch WatchTogether directly inside a voice channel, add media to the shared queue and control playback and the seekbar together. Clock and audio synchronization keep every viewer aligned automatically.",
+    },
+  },
+  {
     id: "account-2fa",
     cat: "account",
     q: { de: "Wie richte ich Zwei-Faktor-Authentifizierung (2FA) ein?", en: "How do I set up two-factor authentication (2FA)?" },
@@ -108,24 +127,42 @@ const faqs: FaqItem[] = [
       en: "Yes! Phreox supports self-hosted servers. On your own hardware you get 5 Volt levels, can stream up to 4K at 144 fps, and retain full data sovereignty.",
     },
   },
+  {
+    id: "general-layouts",
+    cat: "general",
+    q: { de: "Wie passe ich Desktop-Layouts, Docking und Panel-Größen an?", en: "How do I customize desktop layouts, docking and panel resizing?" },
+    a: {
+      de: "In den Erscheinungsbild-Einstellungen (oder direkt beim ersten Start) wählst du aus Presets wie Classic, Top Dock, Bottom Dock, Right Dock, Compact und Floating. Seitenleisten und Panels lassen sich frei per Ziehen an den Rändern verbreitern oder schmaler machen – ein Doppelklick auf den Trenner setzt die Standardbreite zurück.",
+      en: "In Appearance settings (or right on first install) you can choose presets including Classic, Top Dock, Bottom Dock, Right Dock, Compact and Floating. Drag panel and sidebar edges to resize them freely – double-click any divider to reset to its default width.",
+    },
+  },
+  {
+    id: "general-performance",
+    cat: "general",
+    q: { de: "Warum ist Phreox so schnell und sparsam bei RAM und VRAM?", en: "Why is Phreox so fast and light on RAM and VRAM?" },
+    a: {
+      de: "Die Desktop-App, das lokale Backend und die Android-App sind nativ in Rust gebaut – ohne Electron-Browser-Ballast und ohne gebündelte JVM. Das sorgt für sehr kurze Startzeiten, geringen Speicher- und VRAM-Verbrauch und flüssige Performance auch neben Spielen.",
+      en: "The desktop app, local backend and Android app are built natively in Rust – with no Electron browser overhead and no bundled JVM. That gives fast startup times, minimal RAM and VRAM usage, and smooth performance alongside games.",
+    },
+  },
 ];
 
 const categories = [
   { id: "all", label: { de: "Alle Themen", en: "All topics" }, icon: "book" as IconName },
-  { id: "voice", label: { de: "Voice & Audio", en: "Voice & Audio" }, icon: "voice" as IconName },
+  { id: "voice", label: { de: "Voice & Streaming", en: "Voice & Streaming" }, icon: "voice" as IconName },
   { id: "account", label: { de: "Konto & 2FA", en: "Account & 2FA" }, icon: "lock" as IconName },
   { id: "spaces", label: { de: "Spaces & Rollen", en: "Spaces & Roles" }, icon: "spaces" as IconName },
   { id: "plans", label: { de: "Ember, Volt & Glimmer", en: "Ember, Volt & Glimmer" }, icon: "bolt" as IconName },
   { id: "general", label: { de: "Allgemein & App", en: "General & App" }, icon: "globe" as IconName },
 ];
 
-const quickPicks = [
-  { label: "Mikrofon testen", query: "rauscht" },
-  { label: "2FA einrichten", query: "Zwei-Faktor" },
-  { label: "Rollen & Power-Werte", query: "Rollen" },
-  { label: "Ember kündigen", query: "kündigen" },
-  { label: "Eigener Server (Self-Host)", query: "Server" },
-  { label: "Browser Version", query: "Browser" },
+const quickPicks: { label: L; query: L }[] = [
+  { label: { de: "Mikrofon testen", en: "Test microphone" }, query: { de: "rauscht", en: "clips" } },
+  { label: { de: "4K Streaming", en: "4K Streaming" }, query: { de: "4K", en: "4K" } },
+  { label: { de: "WatchTogether", en: "WatchTogether" }, query: { de: "WatchTogether", en: "WatchTogether" } },
+  { label: { de: "Desktop-Layouts", en: "Desktop layouts" }, query: { de: "Docking", en: "docking" } },
+  { label: { de: "2FA einrichten", en: "Set up 2FA" }, query: { de: "Zwei-Faktor", en: "two-factor" } },
+  { label: { de: "Ember kündigen", en: "Cancel Ember" }, query: { de: "kündigen", en: "cancel" } },
 ];
 
 /**
@@ -386,22 +423,22 @@ export function Support() {
             <span className="opacity-75">{de ? "Häufig gesucht:" : "Popular:"}</span>
             {quickPicks.map((pick) => (
               <button
-                key={pick.label}
+                key={pick.label.en}
                 type="button"
                 onClick={() => {
-                  setQuery(pick.query);
+                  setQuery(pick.query[lang]);
                   setCat("all");
                 }}
                 className="rounded-full bg-white/15 px-3 py-1 font-medium text-white transition hover:bg-white/30 active:scale-95"
               >
-                {pick.label}
+                {pick.label[lang]}
               </button>
             ))}
           </div>
         </div>
       </section>
 
-      {/* ================= LIVE SYSTEM STATUS ================= */}
+      {/* ================= SYSTEM STATUS ================= */}
       <div className="mx-auto -mt-7 max-w-[84rem] px-5 relative z-20">
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-black/10 bg-(--paper) p-4 sm:px-8 shadow-lg">
           <div className="flex items-center gap-3">
@@ -411,17 +448,17 @@ export function Support() {
             </span>
             <div>
               <p className="font-bold text-sm sm:text-base">
-                {de ? "Alle Phreox-Systeme betriebsbereit" : "All Phreox systems operational"}
+                {de ? "Alle Phreox-Dienste betriebsbereit" : "All Phreox services operational"}
               </p>
               <p className="text-xs text-(--text-dark)">
-                {de ? "Keine bekannten Vorfälle in den letzten 30 Tagen" : "Zero incidents reported in the last 30 days"}
+                {de ? "Kerninfrastruktur für Voice, Streaming, Sync und Updates" : "Core infrastructure for voice, streaming, sync and updates"}
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-4 text-xs font-mono text-(--text-dark)">
-            <span>Voice FRA: <strong className="text-emerald-500">14ms</strong></span>
-            <span>Gateway: <strong className="text-emerald-500">99.99%</strong></span>
-            <span>Auth: <strong className="text-emerald-500">Active</strong></span>
+          <div className="flex flex-wrap items-center gap-4 text-xs font-mono text-(--text-dark)">
+            <span>Voice &amp; Streaming: <strong className="text-emerald-500">{de ? "Aktiv" : "Operational"}</strong></span>
+            <span>Gateway &amp; Sync: <strong className="text-emerald-500">{de ? "Aktiv" : "Operational"}</strong></span>
+            <span>Auth &amp; Updates: <strong className="text-emerald-500">{de ? "Aktiv" : "Operational"}</strong></span>
           </div>
         </div>
       </div>
@@ -440,8 +477,8 @@ export function Support() {
             {
               icon: "voice" as IconName,
               color: "#5865f2",
-              title: { de: "Voice & Sound", en: "Voice & Audio" },
-              desc: { de: "Headset-Kalibrierung, Rauschfilter, Push-to-Talk und Diagnose.", en: "Headset setup, noise filters, push-to-talk and diagnostics." },
+              title: { de: "Voice & Streaming", en: "Voice & Streaming" },
+              desc: { de: "Headset-Kalibrierung, 4K-GPU-Streaming, WatchTogether und Diagnose.", en: "Headset setup, 4K GPU streaming, WatchTogether and diagnostics." },
               catId: "voice",
             },
             {

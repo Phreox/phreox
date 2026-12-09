@@ -158,6 +158,24 @@ export function Download() {
           </>
         )}
       </section>
+
+      <section className="relative mx-auto mt-16 flex max-w-[84rem] flex-col gap-6 px-5">
+        <InView>
+          <Glow className="flex flex-col gap-4 rounded-[2rem] border border-black/10 bg-(--paper) p-7 sm:flex-row sm:items-center sm:gap-6 sm:p-10">
+            <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-[#f97316] text-white">
+              <Icon name="rocket" className="size-8" />
+            </span>
+            <div>
+              <h2 className="display text-3xl sm:text-4xl">{t("dl.nativeTitle")}</h2>
+              <p className="mt-1.5 max-w-3xl text-(--text-washed)">{t("dl.nativeText")}</p>
+            </div>
+          </Glow>
+        </InView>
+
+        <InView>
+          <VerifyGuide />
+        </InView>
+      </section>
     </div>
   );
 }
