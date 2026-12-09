@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { call, type Asset, type Channel, useLoad } from "../api.ts";
+import { call, type Asset, type Channel, useLoad, useSession } from "../api.ts";
 import { Icon } from "../components/Icons.tsx";
 import { Glow, InView } from "../components/InView.tsx";
 import { VerifyGuide } from "./Extras.tsx";
 import { Ripples } from "../components/Mock.tsx";
 import { type TextKey, useT } from "../i18n.ts";
 
-type ChannelName = "release" | "beta" | "alpha";
+type ChannelName = "release" | "beta" | "alpha" | "dev";
 type Channels = Partial<Record<ChannelName, Channel>>;
 
-const tabs: ChannelName[] = ["release", "beta", "alpha"];
+const publicTabs: ChannelName[] = ["release", "beta", "alpha"];
 const order = ["windows", "macos", "linux", "android"] as const;
 
 function size(bytes: number) {
@@ -64,15 +64,15 @@ function Get({ asset, light = false }: { asset: Asset; light?: boolean }) {
   );
 }
 
-function Segmented({ value, onChange }: { value: ChannelName; onChange: (name: ChannelName) => void }) {
-  const { t } = useT();
+function Segmented({ tabs, value, onChange }: { tabs: ChannelName[]; value: ChannelName; onChange: (name: ChannelName) => void }) {
+  const { t, lang } = useT();
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
   const [box, setBox] = useState({ left: 4, width: 0 });
 
   useEffect(() => {
     const node = refs.current[value];
     if (node) setBox({ left: node.offsetLeft, width: node.offsetWidth });
-  }, [value]);
+  }, [value, tabs.length, lang]);
 
   return (
     <div role="group" className="relative mt-8 inline-flex rounded-full bg-(--paper) p-1 ring-1 ring-black/5">
@@ -86,9 +86,13 @@ function Segmented({ value, onChange }: { value: ChannelName; onChange: (name: C
 
 export function Download() {
   const { t, lang } = useT();
-  const { value, error } = useLoad(() => call<Channels>("GET", "/releases"));
+  const { me } = useSession();
+  const { value, error } = useLoad(() => call<Channels>("GET", "/releases"), [me?.id]);
+  const tester = Boolean(me && (me.badges?.includes("tester") || me.flags?.includes("team") || me.flags?.includes("super-admin")));
+  const visibleTabs: ChannelName[] = tester || Boolean(value?.dev) ? [...publicTabs, "dev"] : publicTabs;
   const [tab, setTab] = useState<ChannelName>("release");
-  const channel = value?.[tab];
+  const activeTab: ChannelName = visibleTabs.includes(tab) ? tab : "release";
+  const channel = value?.[activeTab];
   const own = mine();
   const byPlatform = (platform: Asset["platform"]) => channel?.assets.find((asset) => asset.platform === platform);
   const main = byPlatform(own);
@@ -101,8 +105,8 @@ export function Download() {
         <h1 className="display text-[clamp(3rem,9vw,7rem)]">{t("dl.title")}</h1>
         <p className="mt-4 max-w-2xl text-lg text-(--text-washed)">{t("dl.subtitle")}</p>
 
-        <Segmented value={tab} onChange={setTab} />
-        <p className="mt-3 text-(--text-washed)">{t(`dl.note.${tab}` as TextKey)}</p>
+        <Segmented tabs={visibleTabs} value={activeTab} onChange={setTab} />
+        <p className="mt-3 text-(--text-washed)">{t(`dl.note.${activeTab}` as TextKey)}</p>
 
         {error && <p role="alert" className="mt-10 text-red-600">{t("common.error")}</p>}
         {!value && !error && <div className="mt-10 grid gap-5 lg:grid-cols-[1.4fr_1fr]"><div className="skeleton h-72" /><div className="skeleton h-72" /></div>}
@@ -143,7 +147,7 @@ export function Download() {
                 const asset = byPlatform(platform);
 
                 return (
-                  <InView as="li" key={`${tab}-${platform}`} delay={index * 80}>
+                  <InView as="li" key={`${activeTab}-${platform}`} delay={index * 80}>
                     <Glow className={`lift h-full rounded-3xl border p-6 ${platform === own ? "border-(--violet) bg-(--paper)" : "border-black/10 bg-(--paper)"} ${asset ? "" : "opacity-55"}`}>
                       <span className="flex size-14 items-center justify-center rounded-2xl bg-(--violet) text-white"><Icon name={platform} className="size-8" /></span>
                       <p className="display mt-4 text-3xl">{t(`platform.${platform}` as TextKey)}</p>

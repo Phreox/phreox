@@ -32,7 +32,7 @@ export async function call<T>(method: string, path: string, body?: unknown): Pro
   return text ? JSON.parse(text) as T : undefined as T;
 }
 
-export type Me = { id: string; username: string; flags: string[]; roles: string[]; mfaEnabled: boolean; elevated: boolean; elevatedUntil: number };
+export type Me = { id: string; username: string; flags: string[]; roles: string[]; badges?: string[]; mfaEnabled: boolean; elevated: boolean; elevatedUntil: number };
 
 export type NewsPost = { id: string; title: string; body: string; category: string; pinned: boolean; author: string; createdAt: number; updatedAt: number };
 

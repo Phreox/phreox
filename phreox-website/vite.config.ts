@@ -28,7 +28,7 @@ function demo(url: string): [number, unknown] {
   const asset = (platform: string, file: string, size: number) => ({ platform, name: file, size, sha256: "9f2c1d7a4be03a85c6d1e2f09b7a3c48d5e6f1a2b3c4d5e6f708192a3b4c5d6e", url: `/download/${file}` });
   const release = (version: string) => ({ version, publishedAt: new Date(now - 864e5 * 3).toISOString(), assets: [asset("windows", "Phreox-Setup.exe", 92e6), asset("macos", "Phreox.dmg", 101e6), asset("linux", "Phreox.AppImage", 98e6), asset("android", "Phreox.apk", 54e6)] });
 
-  if (url.includes("/_api/releases")) return [200, { release: release("1.2.0"), beta: release("1.3.0-beta.2"), alpha: { ...release("1.4.0-alpha.1"), assets: [] } }];
+  if (url.includes("/_api/releases")) return [200, { release: release("1.2.0"), beta: release("1.3.0-beta.2"), alpha: { ...release("1.4.0-alpha.1"), assets: [] }, dev: release("1.4.0-dev.a1b2c3d4") }];
   if (url.includes("/_api/status")) return [200, {
     overall: "operational",
     checkedAt: now,

@@ -31,6 +31,7 @@ const channels = {
   release: /^\d+\.\d+\.\d+$/,
   beta: /^\d+\.\d+\.\d+-(beta|pre|rc)\.\d+$/,
   alpha: /^\d+\.\d+\.\d+-(alpha|pre\.alpha)\.\d+$/,
+  dev: /^\d+\.\d+\.\d+-dev\.[0-9a-f]{8}$/,
 };
 const platforms = { AppImage: "linux", exe: "windows", dmg: "macos", apk: "android" };
 
@@ -216,8 +217,12 @@ async function sessionOf(token) {
   if (known && known.until > Date.now()) return known.me;
 
   try {
-    const { status, text } = await callService("GET", "/admin/me", token);
-    const me = status === 200 ? JSON.parse(text) : null;
+    const [meAnswer, badgesAnswer] = await Promise.all([
+      callService("GET", "/admin/me", token),
+      callService("GET", "/badges/me", token).catch(() => null),
+    ]);
+    const badges = badgesAnswer?.status === 200 ? Object.keys(JSON.parse(badgesAnswer.text).grants ?? {}) : [];
+    const me = meAnswer.status === 200 ? { ...JSON.parse(meAnswer.text), badges } : null;
 
     sessions.set(token, { me, until: Date.now() + sessionCheckMillis });
 
@@ -227,6 +232,10 @@ async function sessionOf(token) {
   } catch {
     return known?.me ?? null;
   }
+}
+
+function isTester(me) {
+  return Boolean(me && (me.badges?.includes("tester") || me.flags?.includes("team") || me.flags?.includes("super-admin")));
 }
 
 async function allowed(request) {
@@ -298,15 +307,20 @@ const proxied = [
   { methods: ["GET", "POST", "PUT", "DELETE"], pattern: /^\/admin\/[A-Za-z0-9/_-]*$/ },
 ];
 
-async function api(request, response, url) {
+async function api(request, response, url, me) {
   const pathname = url.pathname.slice("/_api".length);
   const rule = proxied.find((entry) => entry.methods.includes(request.method) && entry.pattern.test(pathname));
 
   if (pathname === "/releases" && request.method === "GET") {
+    const tester = isTester(me);
     // The address of the file at GitHub stays here: the pages only get the address of the download of this server.
-    const visible = Object.fromEntries(Object.entries(await releases()).map(([channel, release]) => [channel, { ...release, assets: release.assets.map(({ api: _hidden, ...asset }) => asset) }]));
+    const visible = Object.fromEntries(
+      Object.entries(await releases())
+        .filter(([channel]) => channel !== "dev" || tester)
+        .map(([channel, release]) => [channel, { ...release, assets: release.assets.map(({ api: _hidden, ...asset }) => asset) }]),
+    );
 
-    return json(response, 200, visible, { "Cache-Control": "public, max-age=60" });
+    return json(response, 200, visible, { "Cache-Control": tester ? "private, no-store" : "public, max-age=60" });
   }
   if (pathname === "/status" && request.method === "GET") {
     const fresh = url.searchParams.get("fresh") === "1";
@@ -445,7 +459,7 @@ function githubHeaders(accept = "application/vnd.github+json") {
   return { Accept: accept, ...(githubToken ? { Authorization: `Bearer ${githubToken}` } : {}), "User-Agent": "phreox-website" };
 }
 
-/** The newest release of each public channel (not dev) with its files, and the checksum of each file. */
+/** The newest release of each channel (dev is only handed out to testers) with its files, and the checksum of each file. */
 async function releases() {
   if (cached.value && cached.until > Date.now()) return cached.value;
 
@@ -510,8 +524,11 @@ async function checksums(release) {
   return result;
 }
 
-async function download(request, response, url) {
+async function download(request, response, url, me) {
   const [, , channel, encoded] = url.pathname.split("/");
+
+  if (channel === "dev" && !isTester(me)) return send(response, 403, "Forbidden", { "Content-Type": "text/plain" });
+
   const name = decodeURIComponent(encoded ?? "");
   const asset = (await releases())[channel]?.assets.find((entry) => entry.name === name);
 
@@ -608,8 +625,8 @@ createServer(async (request, response) => {
     }
 
     if (request.method !== "GET" && request.method !== "HEAD" && !url.pathname.startsWith("/_api/")) return send(response, 405, "", { Allow: "GET, HEAD" });
-    if (url.pathname.startsWith("/_api/")) return await api(request, response, url);
-    if (url.pathname.startsWith("/download/")) return await download(request, response, url);
+    if (url.pathname.startsWith("/_api/")) return await api(request, response, url, me);
+    if (url.pathname.startsWith("/download/")) return await download(request, response, url, me);
     if (url.pathname === "/sitemap.xml" && siteHost && !gated) return send(response, 200, sitemap(), { "Content-Type": "application/xml" });
     if (url.pathname === "/version.json") return json(response, 200, { version });
     if (await serveFile(request, response, url.pathname)) return;
