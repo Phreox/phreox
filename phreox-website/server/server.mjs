@@ -308,6 +308,11 @@ async function api(request, response, url) {
 
     return json(response, 200, visible, { "Cache-Control": "public, max-age=60" });
   }
+  if (pathname === "/status" && request.method === "GET") {
+    const fresh = url.searchParams.get("fresh") === "1";
+
+    return json(response, 200, await liveStatus(fresh), { "Cache-Control": "no-store" });
+  }
   if (!rule) return json(response, 404, { error: "Not found" });
 
   if (request.method !== "GET") {
@@ -330,6 +335,106 @@ async function api(request, response, url) {
   if (status === 403 && text.includes("mfa-required")) sessions.delete(token);
 
   send(response, status, text, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+}
+
+// ---- live status ---------------------------------------------------------------------------------------------------
+
+const statusCacheMillis = 15_000;
+const statusFreshMinMillis = 5_000;
+let statusCache = { checkedAt: 0, value: null };
+
+async function probeJson(url) {
+  const started = performance.now();
+
+  try {
+    const response = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(5_000) });
+    const latencyMs = Math.max(1, Math.round(performance.now() - started));
+    const text = await response.text();
+    let data = null;
+
+    try { data = JSON.parse(text); } catch { /* non-JSON error body */ }
+
+    return { ok: response.ok, status: response.status, latencyMs, data };
+  } catch {
+    return { ok: false, status: 0, latencyMs: null, data: null };
+  }
+}
+
+async function probeHead(url) {
+  const started = performance.now();
+
+  try {
+    const response = await fetch(url, { method: "HEAD", redirect: "follow", signal: AbortSignal.timeout(5_000) });
+
+    return { ok: response.ok, status: response.status, latencyMs: Math.max(1, Math.round(performance.now() - started)) };
+  } catch {
+    return { ok: false, status: 0, latencyMs: null };
+  }
+}
+
+async function liveStatus(fresh = false) {
+  const now = Date.now();
+  const maxAge = fresh ? statusFreshMinMillis : statusCacheMillis;
+
+  if (statusCache.value && now - statusCache.checkedAt < maxAge) return statusCache.value;
+
+  await askEntryPoint();
+
+  const origins = [...new Set([service, ...mesh.roots])].slice(0, 8);
+  const [nodeProbes, watchProbe, webProbe, rels] = await Promise.all([
+    Promise.all(origins.map(async (origin) => {
+      const probe = await probeJson(`${origin}/api/v1/health`);
+      const running = probe.ok && probe.data?.status === "RUNNING";
+      const state = running ? "operational" : probe.ok ? "degraded" : "outage";
+
+      return {
+        name: new URL(origin).host,
+        state,
+        latencyMs: probe.latencyMs,
+        uptimeMs: typeof probe.data?.uptime === "number" ? probe.data.uptime : null,
+        httpStatus: probe.status,
+      };
+    })),
+    (async () => {
+      const started = performance.now();
+
+      try {
+        const answer = await callService("GET", "/watch/time");
+
+        return { ok: answer.status === 200, latencyMs: Math.max(1, Math.round(performance.now() - started)), status: answer.status };
+      } catch {
+        return { ok: false, latencyMs: null, status: 0 };
+      }
+    })(),
+    probeHead("https://phreox.talk"),
+    releases(),
+  ]);
+
+  const healthyNodes = nodeProbes.filter((node) => node.state === "operational");
+  const bestNode = healthyNodes.slice().sort((a, b) => (a.latencyMs ?? 9999) - (b.latencyMs ?? 9999))[0] ?? nodeProbes[0];
+  const gatewayState = healthyNodes.length === nodeProbes.length && nodeProbes.length > 0
+    ? "operational"
+    : healthyNodes.length > 0
+      ? "degraded"
+      : "outage";
+  const latestVersion = rels.release?.version ?? rels.beta?.version ?? rels.alpha?.version ?? null;
+
+  const services = [
+    { id: "gateway", state: gatewayState, latencyMs: bestNode?.latencyMs ?? null, uptimeMs: bestNode?.uptimeMs ?? null },
+    { id: "voice", state: gatewayState, latencyMs: bestNode?.latencyMs ?? null, uptimeMs: bestNode?.uptimeMs ?? null },
+    { id: "watch", state: watchProbe.ok ? "operational" : gatewayState === "outage" ? "outage" : "degraded", latencyMs: watchProbe.latencyMs },
+    { id: "updates", state: latestVersion ? "operational" : "degraded", latencyMs: null, detail: latestVersion },
+    { id: "webapp", state: webProbe.ok ? "operational" : "degraded", latencyMs: webProbe.latencyMs },
+    { id: "website", state: "operational", latencyMs: 1, detail: version || null },
+  ];
+
+  const states = services.map((entry) => entry.state);
+  const overall = states.includes("outage") ? "outage" : states.includes("degraded") ? "degraded" : "operational";
+  const value = { overall, checkedAt: Date.now(), services, nodes: nodeProbes };
+
+  statusCache = { checkedAt: value.checkedAt, value };
+
+  return value;
 }
 
 // ---- the downloads -------------------------------------------------------------------------------------------------
@@ -465,7 +570,7 @@ function robots() {
 }
 
 function sitemap() {
-  const pages = ["/", "/features", "/ember", "/volt", "/glimmer", "/download", "/news", "/support", "/safety", "/about"];
+  const pages = ["/", "/features", "/ember", "/volt", "/glimmer", "/download", "/news", "/support", "/status", "/safety", "/about"];
 
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((page) => `  <url><loc>https://${siteHost}${page}</loc></url>`).join("\n")}\n</urlset>\n`;
 }

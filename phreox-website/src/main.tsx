@@ -8,6 +8,7 @@ import { Download } from "./pages/Download.tsx";
 import { Home } from "./pages/Home.tsx";
 import { About, Features, Legal, NotFound, PlanLayout, EmberPage, GlimmerPage, VoltPage, Safety, Support } from "./pages/Info.tsx";
 import { NewsList, NewsPage } from "./pages/News.tsx";
+import { Status } from "./pages/Status.tsx";
 
 // The dashboard is for the team: the public pages do not carry its code.
 const Dashboard = lazy(() => import("./pages/Dashboard.tsx").then((module) => ({ default: module.Dashboard })));
@@ -34,6 +35,7 @@ function Root() {
               <Route path="glimmer" element={<GlimmerPage />} />
             </Route>
             <Route path="support" element={<Support />} />
+            <Route path="status" element={<Status />} />
             <Route path="safety" element={<Safety />} />
             <Route path="about" element={<About />} />
             <Route path="privacy" element={<Legal page="privacy" />} />

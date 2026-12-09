@@ -133,7 +133,7 @@ export function Layout() {
           <div className="grid grid-cols-2 gap-x-14 gap-y-8 sm:grid-cols-3">
             {([
               [t("footer.product"), [[t("nav.openApp"), appUrl], [t("nav.download"), "/download"], [lang === "de" ? "Funktionen" : "Features", "/features"], ["Ember", "/ember"], ["Volt", "/volt"], ["Glimmer", "/glimmer"], [t("nav.news"), "/news"]]],
-              [lang === "de" ? "Hilfe" : "Help", [["Support", "/support"], [lang === "de" ? "Sicherheit" : "Safety", "/safety"], [lang === "de" ? "Über uns" : "About", "/about"]]],
+              [lang === "de" ? "Hilfe" : "Help", [["Support", "/support"], ["Status", "/status"], [lang === "de" ? "Sicherheit" : "Safety", "/safety"], [lang === "de" ? "Über uns" : "About", "/about"]]],
               [lang === "de" ? "Rechtliches" : "Legal", [[lang === "de" ? "Datenschutz" : "Privacy", "/privacy"], [lang === "de" ? "Nutzungsbedingungen" : "Terms", "/terms"], [lang === "de" ? "Impressum" : "Imprint", "/imprint"]]],
             ] as [string, [string, string][]][]).map(([title, items]) => (
               <div key={title}>

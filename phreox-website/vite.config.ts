@@ -29,6 +29,23 @@ function demo(url: string): [number, unknown] {
   const release = (version: string) => ({ version, publishedAt: new Date(now - 864e5 * 3).toISOString(), assets: [asset("windows", "Phreox-Setup.exe", 92e6), asset("macos", "Phreox.dmg", 101e6), asset("linux", "Phreox.AppImage", 98e6), asset("android", "Phreox.apk", 54e6)] });
 
   if (url.includes("/_api/releases")) return [200, { release: release("1.2.0"), beta: release("1.3.0-beta.2"), alpha: { ...release("1.4.0-alpha.1"), assets: [] } }];
+  if (url.includes("/_api/status")) return [200, {
+    overall: "operational",
+    checkedAt: now,
+    demo: true,
+    services: [
+      { id: "gateway", state: "operational", latencyMs: 18, uptimeMs: 864e5 * 14 },
+      { id: "voice", state: "operational", latencyMs: 18, uptimeMs: 864e5 * 14 },
+      { id: "watch", state: "operational", latencyMs: 21 },
+      { id: "updates", state: "operational", latencyMs: null, detail: "1.2.0" },
+      { id: "webapp", state: "operational", latencyMs: 26 },
+      { id: "website", state: "operational", latencyMs: 1, detail: "dev" },
+    ],
+    nodes: [
+      { name: "service.phreox.talk", state: "operational", latencyMs: 18, uptimeMs: 864e5 * 14, httpStatus: 200 },
+      { name: "service02.phreox.talk", state: "operational", latencyMs: 22, uptimeMs: 864e5 * 14, httpStatus: 200 },
+    ],
+  }];
   if (url.includes("/_api/news")) return [200, [
     { id: "1", title: "Phreox 1.2: Voice, das besser klingt", body: "Neue **Sound-Einstellungen** pro Gerät und eine Diagnose, wenn es rauscht.", category: "release", pinned: true, author: "Phreox", createdAt: now - 864e5 * 2, updatedAt: now },
     { id: "2", title: "Volt für alle Spaces", body: "Spaces sammeln jetzt Volt und schalten Emojis, Uploads und Streaming frei.", category: "update", pinned: false, author: "Phreox", createdAt: now - 864e5 * 9, updatedAt: now },

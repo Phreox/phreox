@@ -459,6 +459,9 @@ export function Support() {
             <span>Voice &amp; Streaming: <strong className="text-emerald-500">{de ? "Aktiv" : "Operational"}</strong></span>
             <span>Gateway &amp; Sync: <strong className="text-emerald-500">{de ? "Aktiv" : "Operational"}</strong></span>
             <span>Auth &amp; Updates: <strong className="text-emerald-500">{de ? "Aktiv" : "Operational"}</strong></span>
+            <Link to="/status" className="font-sans font-semibold text-(--violet-deep) hover:underline">
+              {de ? "Live-Status →" : "Live status →"}
+            </Link>
           </div>
         </div>
       </div>
