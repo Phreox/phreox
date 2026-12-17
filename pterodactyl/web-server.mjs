@@ -26,10 +26,11 @@ function indexHash() {
   }
 }
 
-// The app talks to the service on the same origin under /svc: the service's own cross-origin rules do not apply then, and the
-// session header and the event stream pass through unchanged.
+// The app is mounted under /app (standalone redirects / -> /app). It talks to the service on the same origin under /app/svc (and legacy /svc):
+// the service's own cross-origin rules do not apply then, and the session header and the event stream pass through unchanged.
+const APP_BASE = "/app";
 const service = new URL(process.env.PHREOX_SERVICE_URL ?? "https://service.phreox.talk");
-const SVC = "/svc";
+const SVC_PREFIXES = [`${APP_BASE}/svc`, "/svc"];
 const HOP_HEADERS = new Set(["host", "connection", "keep-alive", "origin", "referer", "transfer-encoding", "proxy-connection"]);
 const SECURITY_HEADER_NAMES = new Set([
   "content-security-policy",
@@ -84,10 +85,15 @@ function forwardedFor(request) {
   return prior ? `${prior}, ${peer}` : peer;
 }
 
+function matchingServicePrefix(rawPathname) {
+  return SVC_PREFIXES.find((prefix) => rawPathname === prefix || rawPathname.startsWith(prefix + "/")) ?? null;
+}
+
 function validServicePath(rawPathname) {
-  if (!rawPathname.startsWith(SVC + "/")) return null;
+  const prefix = matchingServicePrefix(rawPathname);
+  if (!prefix || !rawPathname.startsWith(prefix + "/")) return null;
   if (/(?:%2e%2e|%2f|%5c|%00|\\|\0)/i.test(rawPathname)) return null;
-  const stripped = rawPathname.slice(SVC.length);
+  const stripped = rawPathname.slice(prefix.length);
   let decoded;
   try {
     decoded = decodeURIComponent(stripped);
@@ -345,7 +351,7 @@ createServer(async (request, response) => {
     return;
   }
 
-  if (requested.pathname === SVC || requested.pathname.startsWith(SVC + "/")) {
+  if (matchingServicePrefix(requested.pathname)) {
     const svcPath = validServicePath(requested.pathname);
     if (!svcPath) {
       response.writeHead(400, { ...headers, "Content-Type": "text/plain; charset=utf-8" }).end("Invalid service path");
@@ -355,10 +361,19 @@ createServer(async (request, response) => {
     return;
   }
 
-  if (requested.pathname === "/version" && (request.method === "GET" || request.method === "HEAD")) {
+  if (
+    (requested.pathname === `${APP_BASE}/version` || requested.pathname === "/version") &&
+    (request.method === "GET" || request.method === "HEAD")
+  ) {
     const body = JSON.stringify({ version });
     response.writeHead(200, { ...headers, "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body), "Cache-Control": "no-store" });
     response.end(request.method === "HEAD" ? undefined : body);
+    return;
+  }
+
+  if (requested.pathname === "/" && (request.method === "GET" || request.method === "HEAD")) {
+    response.writeHead(302, { ...headers, Location: `${APP_BASE}${requested.search}` });
+    response.end();
     return;
   }
 
@@ -369,14 +384,22 @@ createServer(async (request, response) => {
 
   try {
     const { pathname } = requested;
-    const found = await fileFor(pathname) ?? (path.extname(pathname) === "" ? await fileFor("/index.html") : null);
+    const stripped = pathname === APP_BASE
+      ? "/"
+      : pathname.startsWith(`${APP_BASE}/`)
+        ? pathname.slice(APP_BASE.length)
+        : pathname;
+    const found = await fileFor(stripped)
+      ?? (pathname === APP_BASE || pathname.startsWith(`${APP_BASE}/`) || path.extname(stripped) === ""
+        ? await fileFor("/index.html")
+        : null);
 
     if (!found) {
       response.writeHead(404, headers).end("Not found");
       return;
     }
 
-    const hashed = pathname.startsWith("/assets/");
+    const hashed = stripped.startsWith("/assets/");
     const ext = path.extname(found.target);
     const compressible = COMPRESSIBLE.has(ext);
     const responseHeaders = {

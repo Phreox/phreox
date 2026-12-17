@@ -15,6 +15,7 @@
         <module>phreox-service</module>
         <module>phreox-space</module>
         <module>phreox-bot-sdk</module>
+        <module>phreox-hq-bot</module>
         <module>phreox-discord-migrator</module>
     </modules>
 
@@ -50,6 +51,11 @@
                 <version>${project.version}</version>
             </dependency>
             <dependency>
+                <groupId>talk.phreox</groupId>
+                <artifactId>phreox-bot-sdk</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
                 <groupId>io.javalin</groupId>
                 <artifactId>javalin</artifactId>
                 <version>${javalin.version}</version>
@@ -73,6 +79,11 @@
                 <groupId>tools.jackson.core</groupId>
                 <artifactId>jackson-databind</artifactId>
                 <version>${jackson.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.slf4j</groupId>
+                <artifactId>slf4j-api</artifactId>
+                <version>${slf4j.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.slf4j</groupId>
