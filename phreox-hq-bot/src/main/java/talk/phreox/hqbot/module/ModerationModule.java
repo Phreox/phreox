@@ -11,8 +11,12 @@ import talk.phreox.bot.command.CommandOption;
 import talk.phreox.bot.command.CommandSpec;
 import talk.phreox.bot.command.DurationParser;
 import talk.phreox.bot.event.EventBus;
+import talk.phreox.bot.event.ModalSubmitEvent;
+import talk.phreox.bot.message.ChannelType;
 import talk.phreox.bot.message.Embed;
 import talk.phreox.bot.message.MessageCreate;
+import talk.phreox.bot.message.Modal;
+import talk.phreox.bot.message.ModalField;
 import talk.phreox.hqbot.store.WarningStore;
 
 import java.time.Duration;
@@ -28,6 +32,7 @@ public final class ModerationModule {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ModerationModule.class);
     private static final int MAX_PURGE = 100;
+    public static final String MODAL_VOICE_MOVE = "ignis:modal:voice_move";
 
     private final PhreoxRestClient rest;
     private final SpaceCache cache;
@@ -112,6 +117,25 @@ public final class ModerationModule {
                 .option(CommandOption.duration("duration", "Duration (e.g. 1h, 7d)", true))
                 .handler(this::handleTempRole)
                 .build());
+
+        commands.register(CommandSpec.builder("move")
+                .description("Move one or more voice members to another voice channel (or open interactive modal)")
+                .category("Moderation")
+                .requirePermission("moveMembers")
+                .option(CommandOption.user("user", "Target voice member", false))
+                .option(CommandOption.channel("channel", "Destination voice channel", false))
+                .handler(this::handleVoiceMove)
+                .build());
+
+        commands.register(CommandSpec.builder("disconnect")
+                .description("Disconnect a member from their current voice channel")
+                .category("Moderation")
+                .requirePermission("moveMembers")
+                .option(CommandOption.user("user", "Target voice member", true))
+                .handler(this::handleVoiceDisconnect)
+                .build());
+
+        bus.on(ModalSubmitEvent.class, this::onModalSubmit);
 
         var autoMod = createAutoMod();
         autoMod.attach(bus);
@@ -310,6 +334,125 @@ public final class ModerationModule {
 
         context.replyEmbed(embed);
         audit.log(context.spaceId(), embed);
+    }
+
+    private void handleVoiceMove(CommandContext context) {
+        var userOpt = context.argUser("user");
+        var channelOpt = context.argChannel("channel");
+
+        if (userOpt.isEmpty() || channelOpt.isEmpty()) {
+            var modal = Modal.builder(MODAL_VOICE_MOVE, "Mitglieder im Sprachkanal verschieben")
+                    .description("Wähle ein oder mehrere aktive Sprach-Mitglieder und den Ziel-Sprachkanal.")
+                    .submitLabel("Ausführen")
+                    .field(ModalField.userSelect("users", "Mitglied(er)")
+                            .minValues(1)
+                            .maxValues(10)
+                            .required(true)
+                            .placeholder("Mitglieder auswählen…"))
+                    .field(ModalField.channelSelect("channel", "Ziel-Sprachkanal")
+                            .channelTypes(ChannelType.VOICE)
+                            .placeholder("Sprachkanal wählen…"))
+                    .field(ModalField.toggle("disconnect", "Stattdessen aus Sprachkanal trennen")
+                            .defaultValue(false))
+                    .build();
+            context.openModal(modal);
+            return;
+        }
+
+        var target = userOpt.get();
+        var channelId = resolveChannelId(context.spaceId(), channelOpt.get());
+        var result = rest.moveVoiceMember(context.spaceId(), target, channelId);
+        var resolvedTarget = result.path("targetChannelId").asString(channelId);
+
+        var embed = Embed.builder()
+                .title("🔊 Member Moved")
+                .description("Moved <@" + target + "> to <#" + resolvedTarget + ">.")
+                .color(Embed.COLOR_INFO)
+                .field("Moderator", "<@" + context.userId() + ">", true)
+                .timestamp(Instant.now())
+                .build();
+
+        context.replyEmbed(embed);
+        audit.log(context.spaceId(), embed);
+    }
+
+    private void handleVoiceDisconnect(CommandContext context) {
+        var target = context.argUser("user").orElseThrow();
+        rest.disconnectVoiceMember(context.spaceId(), target);
+
+        var embed = Embed.builder()
+                .title("🔇 Member Disconnected")
+                .description("Disconnected <@" + target + "> from voice.")
+                .color(Embed.COLOR_WARNING)
+                .field("Moderator", "<@" + context.userId() + ">", true)
+                .timestamp(Instant.now())
+                .build();
+
+        context.replyEmbed(embed);
+        audit.log(context.spaceId(), embed);
+    }
+
+    private void onModalSubmit(ModalSubmitEvent event) {
+        if (!MODAL_VOICE_MOVE.equals(event.customId())) {
+            return;
+        }
+
+        if (!cache.hasPermission(event.spaceId(), event.userId(), "moveMembers") && !audit.isStaff(event.spaceId(), event.userId())) {
+            rest.sendNotice(event.spaceId(), event.userId(), "Keine Berechtigung", "Dir fehlt die Berechtigung moveMembers.", "error", null);
+            return;
+        }
+
+        var users = event.userIds("users");
+        var disconnect = event.bool("disconnect");
+        var channelId = event.firstValue("channel").orElse("");
+
+        if (users.isEmpty()) {
+            rest.sendNotice(event.spaceId(), event.userId(), "Fehler", "Keine Mitglieder ausgewählt.", "error", null);
+            return;
+        }
+        if (!disconnect && channelId.isBlank()) {
+            rest.sendNotice(event.spaceId(), event.userId(), "Fehler", "Bitte einen Ziel-Sprachkanal wählen oder Trennen aktivieren.", "error", null);
+            return;
+        }
+
+        var moved = 0;
+        var failed = 0;
+
+        for (var targetUser : users) {
+            try {
+                if (disconnect) {
+                    rest.disconnectVoiceMember(event.spaceId(), targetUser);
+                } else {
+                    rest.moveVoiceMember(event.spaceId(), targetUser, channelId);
+                }
+                moved++;
+            } catch (RuntimeException exception) {
+                failed++;
+                LOGGER.debug("Voice move failed for {}: {}", targetUser, exception.getMessage());
+            }
+        }
+
+        var verb = disconnect ? "getrennt" : "in <#" + channelId + "> verschoben";
+        var summary = moved + " Mitglied(er) " + verb + (failed > 0 ? " (" + failed + " nicht im Sprachkanal)" : ".");
+        rest.sendNotice(event.spaceId(), event.userId(), "Sprachkanal-Aktion", summary, moved > 0 ? "success" : "warning", null);
+
+        if (moved > 0) {
+            audit.log(event.spaceId(), Embed.builder()
+                    .title(disconnect ? "🔇 Bulk Voice Disconnect" : "🔊 Bulk Voice Move")
+                    .description(summary)
+                    .color(disconnect ? Embed.COLOR_WARNING : Embed.COLOR_INFO)
+                    .field("Moderator", "<@" + event.userId() + ">", true)
+                    .timestamp(Instant.now())
+                    .build());
+        }
+    }
+
+    private String resolveChannelId(String spaceId, String query) {
+        try {
+            return cache.space(spaceId).findChannelByNameOrId(query).map(SpaceCache.ChannelInfo::id).orElse(query);
+        } catch (RuntimeException ignored) {
+            return query;
+        }
     }
 
     private void handleAutoModViolation(AutoMod.Violation violation) {

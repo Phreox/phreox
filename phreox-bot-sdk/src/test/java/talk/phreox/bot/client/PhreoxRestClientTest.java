@@ -131,6 +131,16 @@ class PhreoxRestClientTest {
             exchange.close();
         });
 
+        server.createContext("/api/v1/spaces/s1/members/u1/voice/move", exchange -> {
+            var body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            recorded.add(exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath() + " " + body);
+            var ok = "{\"ok\":true,\"moved\":true}".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, ok.length);
+            try (var out = exchange.getResponseBody()) {
+                out.write(ok);
+            }
+        });
+
         server.start();
         try {
             var uri = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
@@ -142,6 +152,8 @@ class PhreoxRestClientTest {
             client.banMember("s1", "u1", "spam", 1);
             client.unbanMember("s1", "u1");
             client.timeoutMember("s1", "u1", Duration.ofMinutes(10), "cool down");
+            client.moveVoiceMember("s1", "u1", "ch-voice-2");
+            client.disconnectVoiceMember("s1", "u1");
 
             assertTrue(recorded.stream().anyMatch(entry -> entry.startsWith("GET /api/v1/spaces/s1/search?q=hello")));
             assertTrue(recorded.contains("GET /api/v1/spaces/s1/audit"));
@@ -149,6 +161,8 @@ class PhreoxRestClientTest {
             assertTrue(recorded.stream().anyMatch(entry -> entry.startsWith("POST /api/v1/spaces/s1/members/u1/ban ") && entry.contains("\"reason\":\"spam\"")));
             assertTrue(recorded.stream().anyMatch(entry -> entry.startsWith("DELETE /api/v1/spaces/s1/members/u1/ban")));
             assertTrue(recorded.stream().anyMatch(entry -> entry.startsWith("POST /api/v1/spaces/s1/members/u1/timeout ") && entry.contains("\"durationSeconds\":600")));
+            assertTrue(recorded.stream().anyMatch(entry -> entry.equals("POST /api/v1/spaces/s1/members/u1/voice/move {\"targetChannelId\":\"ch-voice-2\"}")));
+            assertTrue(recorded.stream().anyMatch(entry -> entry.equals("POST /api/v1/spaces/s1/members/u1/voice/move {\"targetChannelId\":null}")));
         } finally {
             server.stop(0);
         }

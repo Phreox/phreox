@@ -288,6 +288,25 @@ public final class PhreoxRestClient {
         return sendJson("PUT", "/spaces/" + encode(spaceId) + "/members/" + encode(userId) + "/roles", body.toString());
     }
 
+    /**
+     * Moves a member currently connected to voice in {@code spaceId} to {@code targetChannelId},
+     * or disconnects them from voice when {@code targetChannelId} is null or blank.
+     */
+    public JsonNode moveVoiceMember(String spaceId, String userId, String targetChannelId) {
+        var body = mapper.createObjectNode();
+        if (targetChannelId == null || targetChannelId.isBlank()) {
+            body.putNull("targetChannelId");
+        } else {
+            body.put("targetChannelId", targetChannelId.strip());
+        }
+        return sendJson("POST", "/spaces/" + encode(spaceId) + "/members/" + encode(userId) + "/voice/move", body.toString());
+    }
+
+    /** Disconnects a member from their current voice channel in {@code spaceId}. */
+    public JsonNode disconnectVoiceMember(String spaceId, String userId) {
+        return moveVoiceMember(spaceId, userId, null);
+    }
+
     // ---- Modals, Notices & Space Customization ----------------------------------------------------------------------
 
     public JsonNode openModal(String spaceId, String channelId, String userId, Modal modal) {

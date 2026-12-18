@@ -10,7 +10,9 @@ import talk.phreox.bot.command.CommandManager;
 import talk.phreox.bot.command.CommandSpec;
 import talk.phreox.bot.event.ButtonClickEvent;
 import talk.phreox.bot.event.EventBus;
+import talk.phreox.bot.event.ModalSubmitEvent;
 import talk.phreox.hqbot.module.AuditLogger;
+import talk.phreox.hqbot.module.ModerationModule;
 import talk.phreox.hqbot.module.SupportTicketModule;
 import talk.phreox.hqbot.store.WarningStore;
 import tools.jackson.databind.ObjectMapper;
@@ -57,6 +59,8 @@ class IgnisModulesTest {
                     "ban",
                     "purge",
                     "temprole",
+                    "move",
+                    "disconnect",
                     "status",
                     "release",
                     "news",
@@ -190,6 +194,100 @@ class IgnisModulesTest {
                 assertEquals(1, deleteCalls.get());
                 assertFalse(store.findTicketByChannel("ch-ticket").orElseThrow().isOpen());
             }
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void moderationVoiceMoveModalMovesMultipleMembers(@TempDir Path tempDir) throws Exception {
+        var moveCalls = new java.util.concurrent.CopyOnWriteArrayList<String>();
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+
+        server.createContext("/api/v1/spaces/s1", exchange -> {
+            var path = exchange.getRequestURI().getPath();
+            var body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            if ("POST".equals(exchange.getRequestMethod()) && path.endsWith("/voice/move")) {
+                moveCalls.add(path + " " + body);
+                var ok = "{\"ok\":true,\"moved\":true}".getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(200, ok.length);
+                try (var out = exchange.getResponseBody()) {
+                    out.write(ok);
+                }
+                return;
+            }
+            if ("POST".equals(exchange.getRequestMethod()) && (path.endsWith("/notices") || path.endsWith("/messages"))) {
+                var ok = "{\"ok\":true}".getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(200, ok.length);
+                try (var out = exchange.getResponseBody()) {
+                    out.write(ok);
+                }
+                return;
+            }
+            var json = """
+                    {
+                      "id": "s1",
+                      "ownerId": "owner-1",
+                      "members": ["owner-1", "u1", "u2"],
+                      "state": {
+                        "space": {"name": "HQ"},
+                        "server": {
+                          "roles": [],
+                          "memberRoles": {},
+                          "layout": [
+                            {"id": "cat-1", "name": "Voice", "channels": [{"id": "ch-v2", "name": "Stage", "kind": "voice"}]}
+                          ]
+                        }
+                      }
+                    }
+                    """.getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, json.length);
+            try (var out = exchange.getResponseBody()) {
+                out.write(json);
+            }
+        });
+
+        server.start();
+        try {
+            var uri = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
+            var rest = new PhreoxRestClient(uri, "test-token", HttpClient.newHttpClient(), new ObjectMapper(), 0, 10L);
+            var cache = new SpaceCache(rest);
+            var config = IgnisConfig.load(Map.of(
+                    "PHREOX_BOT_TOKEN", "test-token",
+                    "PHREOX_HQ_DATA_DIR", tempDir.toString()
+            ), new String[0]);
+            var store = new WarningStore(tempDir);
+            var audit = new AuditLogger(config, rest, cache);
+            var mod = new ModerationModule(rest, cache, store, audit);
+
+            try (var bus = EventBus.synchronous()) {
+                mod.register(bus, new CommandManager("!"));
+
+                var mapper = new ObjectMapper();
+                var values = mapper.createObjectNode();
+                values.putArray("users").add("u1").add("u2");
+                values.putArray("channel").add("ch-v2");
+                values.put("disconnect", false);
+                var resolved = mapper.createObjectNode();
+                var raw = mapper.createObjectNode();
+                raw.set("values", values);
+
+                bus.publish(new ModalSubmitEvent(
+                        "m-sess-1",
+                        "m-int-1",
+                        "s1",
+                        "ch-text",
+                        "owner-1",
+                        ModerationModule.MODAL_VOICE_MOVE,
+                        values,
+                        resolved,
+                        raw
+                ));
+            }
+
+            assertEquals(2, moveCalls.size());
+            assertTrue(moveCalls.contains("/api/v1/spaces/s1/members/u1/voice/move {\"targetChannelId\":\"ch-v2\"}"));
+            assertTrue(moveCalls.contains("/api/v1/spaces/s1/members/u2/voice/move {\"targetChannelId\":\"ch-v2\"}"));
         } finally {
             server.stop(0);
         }
