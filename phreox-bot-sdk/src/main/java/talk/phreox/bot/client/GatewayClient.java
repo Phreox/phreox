@@ -10,6 +10,7 @@ import talk.phreox.bot.event.MemberLeaveEvent;
 import talk.phreox.bot.event.MessageCreateEvent;
 import talk.phreox.bot.event.MessageDeleteEvent;
 import talk.phreox.bot.event.MessageEditEvent;
+import talk.phreox.bot.event.ModalSubmitEvent;
 import talk.phreox.bot.event.NewsEvent;
 import talk.phreox.bot.event.PresenceEvent;
 import talk.phreox.bot.event.ReadyEvent;
@@ -124,6 +125,7 @@ public final class GatewayClient implements AutoCloseable {
                 case "space.changed" -> handleSpaceChanged(payload);
                 case "space.voice" -> handleSpaceVoice(payload);
                 case "space.interaction" -> handleInteraction(payload);
+                case "bot.modal.submit" -> handleModalSubmit(payload);
                 case "bot.command" -> handleCommand(payload);
                 case "volt.changed" -> eventBus.publish(new VoltEvent(payload.path("spaceId").asString(""), payload));
                 case "presence.changed" -> handlePresence(payload);
@@ -346,7 +348,9 @@ public final class GatewayClient implements AutoCloseable {
         var valuesNode = payload.path("values");
         var hasValues = valuesNode.isArray() && !valuesNode.isEmpty();
 
-        if ("select".equalsIgnoreCase(componentType) || hasValues) {
+        var isSelectType = componentType.toLowerCase(java.util.Locale.ROOT).endsWith("select");
+
+        if (isSelectType || hasValues) {
             var values = new ArrayList<String>();
             if (valuesNode.isArray()) {
                 for (var item : valuesNode) {
@@ -358,6 +362,20 @@ public final class GatewayClient implements AutoCloseable {
         }
 
         eventBus.publish(new ButtonClickEvent(interactionId, spaceId, channelId, messageId, userId, customId, payload));
+    }
+
+    private void handleModalSubmit(JsonNode payload) {
+        eventBus.publish(new ModalSubmitEvent(
+                payload.path("modalSessionId").asString(""),
+                payload.path("interactionId").asString(""),
+                payload.path("spaceId").asString(""),
+                payload.path("channelId").asString(""),
+                payload.path("userId").asString(""),
+                payload.path("customId").asString(""),
+                payload.path("values"),
+                payload.path("resolved"),
+                payload
+        ));
     }
 
     private void handleCommand(JsonNode payload) {

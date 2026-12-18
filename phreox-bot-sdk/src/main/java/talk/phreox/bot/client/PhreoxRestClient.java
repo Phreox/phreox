@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import talk.phreox.bot.message.MessageCreate;
 import talk.phreox.bot.message.MessageEdit;
+import talk.phreox.bot.message.Modal;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -276,6 +277,69 @@ public final class PhreoxRestClient {
     public void removeRole(String spaceId, String userId, String roleId) {
         var path = "/spaces/" + encode(spaceId) + "/members/" + encode(userId) + "/roles/" + encode(roleId);
         sendNoContent("DELETE", path, null);
+    }
+
+    public JsonNode setMemberRoles(String spaceId, String userId, List<String> roleIds) {
+        var body = mapper.createObjectNode();
+        var arr = body.putArray("roleIds");
+        if (roleIds != null) {
+            roleIds.forEach(arr::add);
+        }
+        return sendJson("PUT", "/spaces/" + encode(spaceId) + "/members/" + encode(userId) + "/roles", body.toString());
+    }
+
+    // ---- Modals, Notices & Space Customization ----------------------------------------------------------------------
+
+    public JsonNode openModal(String spaceId, String channelId, String userId, Modal modal) {
+        return openModal(spaceId, channelId, userId, null, modal);
+    }
+
+    public JsonNode openModal(String spaceId, String channelId, String userId, String interactionId, Modal modal) {
+        if (modal == null) {
+            throw new IllegalArgumentException("Modal must not be null");
+        }
+        var body = mapper.createObjectNode();
+        body.put("userId", userId);
+        if (channelId != null && !channelId.isBlank()) {
+            body.put("channelId", channelId);
+        }
+        if (interactionId != null && !interactionId.isBlank()) {
+            body.put("interactionId", interactionId);
+        }
+        body.set("modal", modal.toJson(mapper));
+        return sendJson("POST", "/spaces/" + encode(spaceId) + "/modals", body.toString());
+    }
+
+    public JsonNode sendNotice(String spaceId, String userId, String message) {
+        return sendNotice(spaceId, userId, null, message, "info", null);
+    }
+
+    public JsonNode sendNotice(String spaceId, String userId, String title, String message, String tone, String icon) {
+        var body = mapper.createObjectNode();
+        body.put("userId", userId);
+        body.put("message", message);
+        if (title != null && !title.isBlank()) {
+            body.put("title", title);
+        }
+        if (tone != null && !tone.isBlank()) {
+            body.put("tone", tone);
+        }
+        if (icon != null && !icon.isBlank()) {
+            body.put("icon", icon);
+        }
+        return sendJson("POST", "/spaces/" + encode(spaceId) + "/notices", body.toString());
+    }
+
+    public JsonNode updateOnboardingConfig(String spaceId, JsonNode configBody) {
+        return sendJson("PUT", "/spaces/" + encode(spaceId) + "/onboarding/config", configBody == null ? "{}" : configBody.toString());
+    }
+
+    public JsonNode applyJoinRoles(String spaceId) {
+        return sendJson("POST", "/spaces/" + encode(spaceId) + "/join-roles/apply", "{}");
+    }
+
+    public JsonNode updateChannel(String spaceId, String channelId, JsonNode patchBody) {
+        return sendJson("PATCH", "/spaces/" + encode(spaceId) + "/channels/" + encode(channelId), patchBody == null ? "{}" : patchBody.toString());
     }
 
     // ---- Channels & Invites ------------------------------------------------------------------------------------------

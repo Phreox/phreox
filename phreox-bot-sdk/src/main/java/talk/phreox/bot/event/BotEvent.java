@@ -16,6 +16,7 @@ public sealed interface BotEvent permits
         CommandEvent,
         ButtonClickEvent,
         SelectMenuEvent,
+        ModalSubmitEvent,
         NewsEvent,
         PresenceEvent {
 }

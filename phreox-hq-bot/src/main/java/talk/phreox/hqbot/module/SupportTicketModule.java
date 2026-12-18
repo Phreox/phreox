@@ -9,9 +9,13 @@ import talk.phreox.bot.command.CommandSpec;
 import talk.phreox.bot.command.DurationParser;
 import talk.phreox.bot.event.ButtonClickEvent;
 import talk.phreox.bot.event.EventBus;
+import talk.phreox.bot.event.ModalSubmitEvent;
 import talk.phreox.bot.message.Button;
+import talk.phreox.bot.message.ChannelType;
 import talk.phreox.bot.message.Embed;
 import talk.phreox.bot.message.MessageCreate;
+import talk.phreox.bot.message.Modal;
+import talk.phreox.bot.message.ModalField;
 import talk.phreox.hqbot.store.WarningStore;
 
 import java.time.Duration;
@@ -24,7 +28,9 @@ import java.util.List;
 public final class SupportTicketModule {
 
     public static final String BUTTON_OPEN = "ignis:ticket:open";
+    public static final String BUTTON_OPEN_FORM = "ignis:ticket:open_form";
     public static final String BUTTON_CLOSE = "ignis:ticket:close";
+    public static final String MODAL_TICKET = "ignis:modal:ticket";
 
     private static final Logger LOGGER = LoggerFactory.getLogger(SupportTicketModule.class);
 
@@ -40,6 +46,7 @@ public final class SupportTicketModule {
 
     public void register(EventBus bus, CommandManager commands) {
         bus.on(ButtonClickEvent.class, this::onButtonClick);
+        bus.on(ModalSubmitEvent.class, this::onModalSubmit);
 
         commands.register(CommandSpec.builder("ticketpanel")
                 .description("Post the interactive Support & Bug Report ticket panel")
@@ -47,6 +54,48 @@ public final class SupportTicketModule {
                 .requirePermission("manageChannels")
                 .handler(this::handleTicketPanel)
                 .build());
+
+        commands.register(CommandSpec.builder("ticket")
+                .description("Open a structured Support / Bug Report modal form")
+                .category("Support")
+                .handler(context -> context.openModal(buildTicketModal()))
+                .build());
+    }
+
+    public Modal buildTicketModal() {
+        return Modal.builder(MODAL_TICKET, "Support-Ticket erstellen")
+                .description("Beschreibe dein Anliegen strukturiert, damit das Team sofort helfen kann.")
+                .icon("mdi:lifebuoy")
+                .accentColor("#ff6b2c")
+                .submitLabel("Ticket eröffnen")
+                .size(Modal.Size.MD)
+                .field(ModalField.select("category", "Kategorie")
+                        .required()
+                        .option("Bug Report", "bug", "Fehler in Desktop, Web oder Mobile melden")
+                        .option("Account & Sicherheit", "account", "Login, Passkeys, 2FA oder Profil")
+                        .option("Space & Moderation", "space", "Fragen zu Spaces, Rollen oder Bots")
+                        .option("Feature-Wunsch", "feature", "Ideen für Phreox vorschlagen"))
+                .field(ModalField.slider("priority", "Dringlichkeit", 1, 5)
+                        .step(1)
+                        .integer(true)
+                        .unit("/5")
+                        .defaultValue(3))
+                .field(ModalField.text("subject", "Betreff")
+                        .placeholder("Kurze Zusammenfassung…")
+                        .minLength(3)
+                        .maxLength(100)
+                        .required())
+                .field(ModalField.paragraph("details", "Ausführliche Beschreibung")
+                        .placeholder("Plattform, Version, Schritte zum Reproduzieren…")
+                        .minLength(10)
+                        .maxLength(2000)
+                        .required())
+                .field(ModalField.channelSelect("relatedChannel", "Betroffener Kanal (optional)")
+                        .channelTypes(ChannelType.TEXT, ChannelType.VOICE, ChannelType.FORUM)
+                        .maxValues(1))
+                .field(ModalField.userSelect("involvedUser", "Beteiligter Nutzer (optional)")
+                        .maxValues(1))
+                .build();
     }
 
     public MessageCreate buildTicketPanelMessage() {
@@ -62,7 +111,10 @@ public final class SupportTicketModule {
 
         return MessageCreate.builder()
                 .embed(embed)
-                .row(Button.primary(BUTTON_OPEN, "Open Support / Bug Report").withEmoji("🎫"))
+                .row(
+                        Button.primary(BUTTON_OPEN_FORM, "Open Ticket Form").withEmoji("📝"),
+                        Button.secondary(BUTTON_OPEN, "Quick Open Ticket").withEmoji("🎫")
+                )
                 .build();
     }
 
@@ -71,8 +123,12 @@ public final class SupportTicketModule {
     }
 
     private void onButtonClick(ButtonClickEvent event) {
+        if (BUTTON_OPEN_FORM.equals(event.customId())) {
+            rest.openModal(event.spaceId(), event.channelId(), event.userId(), event.interactionId(), buildTicketModal());
+            return;
+        }
         if (BUTTON_OPEN.equals(event.customId())) {
-            openTicket(event);
+            openTicket(event.spaceId(), event.channelId(), event.userId(), null, null, null, null, null, null);
             return;
         }
         if (BUTTON_CLOSE.equals(event.customId())) {
@@ -80,26 +136,50 @@ public final class SupportTicketModule {
         }
     }
 
-    private void openTicket(ButtonClickEvent event) {
-        var existing = store.findOpenTicketByUser(event.spaceId(), event.userId());
+    private void onModalSubmit(ModalSubmitEvent event) {
+        if (!MODAL_TICKET.equals(event.customId())) {
+            return;
+        }
+        openTicket(
+                event.spaceId(),
+                event.channelId(),
+                event.userId(),
+                event.firstValue("category").orElse("support"),
+                event.integer("priority").isPresent() ? event.integer("priority").getAsLong() + "/5" : null,
+                event.text("subject", ""),
+                event.text("details", ""),
+                event.firstValue("relatedChannel").orElse(null),
+                event.firstValue("involvedUser").orElse(null)
+        );
+    }
+
+    private void openTicket(
+            String spaceId,
+            String originChannelId,
+            String userId,
+            String category,
+            String priority,
+            String subject,
+            String details,
+            String relatedChannel,
+            String involvedUser
+    ) {
+        var existing = store.findOpenTicketByUser(spaceId, userId);
         if (existing.isPresent()) {
-            rest.sendMessage(event.spaceId(), event.channelId(), MessageCreate.builder()
-                    .content("You already have an open ticket in <#" + existing.get().channelId() + ">.")
-                    .ephemeral(true)
-                    .build());
+            rest.sendNotice(spaceId, userId, "Offenes Ticket", "Du hast bereits ein offenes Ticket: <#" + existing.get().channelId() + ">.", "warning", null);
             return;
         }
 
         try {
-            var shortUser = event.userId().length() > 6 ? event.userId().substring(0, 6) : event.userId();
+            var shortUser = userId.length() > 6 ? userId.substring(0, 6) : userId;
             var created = rest.createChannel(
-                    event.spaceId(),
+                    spaceId,
                     "ticket-" + shortUser.toLowerCase(),
                     "text",
                     null,
                     true,
                     true,
-                    List.of(event.userId())
+                    List.of(userId)
             );
             var ticketChannelId = created.path("id").asString("");
             if (ticketChannelId.isEmpty()) {
@@ -107,35 +187,49 @@ public final class SupportTicketModule {
                 return;
             }
 
-            var ticket = store.createTicket(event.spaceId(), ticketChannelId, event.userId());
-            var welcomeCard = Embed.builder()
-                    .title("🎫 Support Ticket #" + ticket.id())
-                    .description("Hello <@" + event.userId() + ">! A Phreox team member will assist you shortly.\n"
-                            + "Please describe your question or bug report clearly. Click **Close Ticket** once resolved.")
+            var ticket = store.createTicket(spaceId, ticketChannelId, userId);
+            var welcomeBuilder = Embed.builder()
+                    .title("🎫 Support Ticket #" + ticket.id() + (subject != null && !subject.isBlank() ? " — " + subject : ""))
+                    .description("Hello <@" + userId + ">! A Phreox team member will assist you shortly.\n"
+                            + (details != null && !details.isBlank() ? "\n" + details : "Please describe your question or bug report clearly. Click **Close Ticket** once resolved."))
                     .color(Embed.COLOR_EMBER)
                     .footer("Ticket ID: " + ticket.id())
-                    .timestamp(Instant.now())
-                    .build();
+                    .timestamp(Instant.now());
+            if (category != null && !category.isBlank()) {
+                welcomeBuilder.field("Kategorie", category, true);
+            }
+            if (priority != null && !priority.isBlank()) {
+                welcomeBuilder.field("Dringlichkeit", priority, true);
+            }
+            if (relatedChannel != null && !relatedChannel.isBlank()) {
+                welcomeBuilder.field("Betroffener Kanal", "<#" + relatedChannel + ">", true);
+            }
+            if (involvedUser != null && !involvedUser.isBlank()) {
+                welcomeBuilder.field("Beteiligter Nutzer", "<@" + involvedUser + ">", true);
+            }
 
-            rest.sendMessage(event.spaceId(), ticketChannelId, MessageCreate.builder()
-                    .embed(welcomeCard)
+            rest.sendMessage(spaceId, ticketChannelId, MessageCreate.builder()
+                    .embed(welcomeBuilder.build())
                     .row(Button.danger(BUTTON_CLOSE, "Close Ticket").withEmoji("🔒"))
                     .build());
 
-            rest.sendMessage(event.spaceId(), event.channelId(), MessageCreate.builder()
-                    .content("Created your private support ticket: <#" + ticketChannelId + ">.")
-                    .ephemeral(true)
-                    .build());
+            if (originChannelId != null && !originChannelId.isBlank()) {
+                rest.sendMessage(spaceId, originChannelId, MessageCreate.builder()
+                        .content("Created your private support ticket: <#" + ticketChannelId + ">.")
+                        .ephemeral(true)
+                        .build());
+            }
+            rest.sendNotice(spaceId, userId, "Ticket erstellt", "Dein privates Ticket <#" + ticketChannelId + "> ist bereit.", "success", null);
 
-            audit.log(event.spaceId(), Embed.builder()
+            audit.log(spaceId, Embed.builder()
                     .title("🎫 Ticket Opened")
                     .description("Ticket `#" + ticket.id() + "` opened in <#" + ticketChannelId + ">.")
                     .color(Embed.COLOR_INFO)
-                    .field("Opened By", "<@" + event.userId() + ">", true)
+                    .field("Opened By", "<@" + userId + ">", true)
                     .timestamp(Instant.now())
                     .build());
         } catch (RuntimeException exception) {
-            LOGGER.warn("Failed to open support ticket for {}: {}", event.userId(), exception.getMessage());
+            LOGGER.warn("Failed to open support ticket for {}: {}", userId, exception.getMessage());
         }
     }
 

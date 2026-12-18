@@ -3,6 +3,7 @@ package talk.phreox.bot.command;
 import talk.phreox.bot.client.PhreoxRestClient;
 import talk.phreox.bot.message.Embed;
 import talk.phreox.bot.message.MessageCreate;
+import talk.phreox.bot.message.Modal;
 
 import java.time.Duration;
 import java.util.Map;
@@ -99,6 +100,21 @@ public final class CommandContext {
 
     public void reply(MessageCreate message) {
         replySink.accept(message);
+    }
+
+    /** Opens an interactive modal dialog for the user who invoked this command. */
+    public void openModal(Modal modal) {
+        rest.openModal(spaceId, channelId, userId, modal);
+    }
+
+    /** Sends a private toast notice to the user who invoked this command. */
+    public void sendNotice(String message) {
+        rest.sendNotice(spaceId, userId, message);
+    }
+
+    /** Sends a styled private toast notice to the user who invoked this command. */
+    public void sendNotice(String title, String message, String tone) {
+        rest.sendNotice(spaceId, userId, title, message, tone, null);
     }
 
     public Optional<String> argString(String name) {

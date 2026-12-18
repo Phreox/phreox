@@ -9,6 +9,7 @@ import talk.phreox.bot.event.ReadyEvent;
 import talk.phreox.bot.message.Embed;
 import talk.phreox.hqbot.module.AuditLogger;
 import talk.phreox.hqbot.module.CommunityModule;
+import talk.phreox.hqbot.module.CustomizerModule;
 import talk.phreox.hqbot.module.ModerationModule;
 import talk.phreox.hqbot.module.SupportTicketModule;
 import talk.phreox.hqbot.module.WelcomeModule;
@@ -48,6 +49,7 @@ public final class IgnisBot implements AutoCloseable {
         new WelcomeModule(config, bot.rest(), bot.cache()).register(bot.events(), commands);
         this.autoMod = new ModerationModule(bot.rest(), bot.cache(), store, audit).register(bot.events(), commands);
         new SupportTicketModule(bot.rest(), store, audit).register(bot.events(), commands);
+        new CustomizerModule(bot.rest(), audit).register(bot.events(), commands);
         new CommunityModule(config, bot.rest(), bot.cache(), store).register(bot.events(), commands, bot.scheduler());
     }
 

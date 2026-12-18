@@ -17,9 +17,9 @@ public record ActionRow(List<Component> components) {
             throw new IllegalArgumentException("ActionRow must contain at least one component");
         }
 
-        var hasSelect = components.stream().anyMatch(component -> component instanceof SelectMenu);
+        var hasSelect = components.stream().anyMatch(component -> component instanceof SelectMenu || component instanceof EntitySelectMenu);
         if (hasSelect && components.size() > 1) {
-            throw new IllegalArgumentException("ActionRow with a SelectMenu cannot contain other components");
+            throw new IllegalArgumentException("ActionRow with a SelectMenu or EntitySelectMenu cannot contain other components");
         }
         if (components.size() > MAX_BUTTONS) {
             throw new IllegalArgumentException("ActionRow supports at most " + MAX_BUTTONS + " components");
