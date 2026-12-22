@@ -95,7 +95,7 @@ class LayoutMapperTest {
         assertEquals("Voice", voice.name());
         assertEquals("voice", voice.channels().get(0).kind());
         assertNull(voice.channels().get(0).userLimit());
-        assertEquals("voice", voice.channels().get(1).kind());
+        assertEquals("stage", voice.channels().get(1).kind());
         assertEquals(25, voice.channels().get(1).userLimit());
 
         var announcementOverrides = result.channelOverrides().get(top.channels().get(1).id());

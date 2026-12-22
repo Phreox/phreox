@@ -1,6 +1,7 @@
 package talk.phreox.migrator.cli;
 
 import java.nio.file.Path;
+import java.util.Locale;
 import java.util.Map;
 
 /** Parses CLI flags with environment variable fallbacks and formats help output. */
@@ -24,6 +25,8 @@ public final class CliParser {
         var dryRun = false;
         Path outputFile = null;
         var skipIcon = false;
+        var skipEmojis = false;
+        var format = MigrationConfig.FORMAT_SPACEDOC;
         var inviteClientId = "";
         var showHelp = false;
 
@@ -34,6 +37,14 @@ public final class CliParser {
                 case "-h", "--help" -> showHelp = true;
                 case "--dry-run" -> dryRun = true;
                 case "--skip-icon" -> skipIcon = true;
+                case "--skip-emojis" -> skipEmojis = true;
+                case "--format" -> {
+                    format = nextValue(args, ++index, flag).trim().toLowerCase(Locale.ROOT);
+
+                    if (!MigrationConfig.FORMAT_SPACEDOC.equals(format) && !MigrationConfig.FORMAT_ARCHIVE.equals(format)) {
+                        throw new IllegalArgumentException("Unsupported format: " + format + " (expected 'spacedoc' or 'archive')");
+                    }
+                }
                 case "--discord-token" -> discordToken = nextValue(args, ++index, flag);
                 case "--guild-id" -> guildId = nextValue(args, ++index, flag);
                 case "--phreox-url" -> phreoxServiceUrl = nextValue(args, ++index, flag);
@@ -60,6 +71,8 @@ public final class CliParser {
                 dryRun,
                 outputFile,
                 skipIcon,
+                skipEmojis,
+                format,
                 inviteClientId,
                 showHelp
         );
@@ -78,7 +91,7 @@ public final class CliParser {
             throw new IllegalArgumentException("Missing Discord guild ID (--guild-id or DISCORD_GUILD_ID)");
         }
 
-        if (config.dryRun()) {
+        if (config.dryRun() || config.isArchiveFormat()) {
             return;
         }
 
@@ -106,6 +119,7 @@ public final class CliParser {
                   --discord-token <token>     Discord bot token (env: DISCORD_TOKEN)
                   --guild-id <id>             Discord server (guild) ID (env: DISCORD_GUILD_ID)
                   --skip-icon                 Do not download and embed the Discord server icon
+                  --skip-emojis               Do not read or download custom Discord server emojis
                   --invite-url <client-id>    Print the minimal read-only bot invite URL (permissions=1024) and exit
 
                 Phreox options:
@@ -117,8 +131,9 @@ public final class CliParser {
                   --space-id <uuid>           Update an existing Phreox space instead of creating a new one (env: PHREOX_SPACE_ID)
 
                 Output & testing:
-                  --dry-run                   Map Discord guild to SpaceDoc without calling Phreox
-                  --output, -o <file.json>    Write the mapped SpaceDoc JSON to a file
+                  --dry-run                   Map Discord guild without calling Phreox
+                  --format <spacedoc|archive> Output format: 'spacedoc' (default) or 'archive' (phreox-space-archive v1)
+                  --output, -o <file.json>    Write the mapped JSON to a file
                   --help, -h                  Show this help message
                 """;
     }

@@ -78,7 +78,8 @@ public final class LayoutMapper {
         return switch (type) {
             case TEXT -> "text";
             case NEWS -> "announcement";
-            case VOICE, STAGE -> "voice";
+            case VOICE -> "voice";
+            case STAGE -> "stage";
             case FORUM, MEDIA -> "forum";
             default -> null;
         };
@@ -104,7 +105,7 @@ public final class LayoutMapper {
 
             var channelId = idGenerator.generate("ch", channel.id());
             var nsfw = channel.nsfw() ? Boolean.TRUE : null;
-            var userLimit = "voice".equals(kind) && channel.userLimit() > 0 ? channel.userLimit() : null;
+            var userLimit = ("voice".equals(kind) || "stage".equals(kind)) && channel.userLimit() > 0 ? channel.userLimit() : null;
             var topic = channel.topic() == null ? "" : channel.topic();
 
             mapped.add(new PhreoxChannel(channelId, channel.name(), topic, kind, nsfw, userLimit));

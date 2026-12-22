@@ -5,6 +5,7 @@ import net.dv8tion.jda.api.JDABuilder;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.PermissionOverride;
 import net.dv8tion.jda.api.entities.Role;
+import net.dv8tion.jda.api.entities.emoji.RichCustomEmoji;
 import net.dv8tion.jda.api.entities.channel.attribute.IAgeRestrictedChannel;
 import net.dv8tion.jda.api.entities.channel.attribute.ICategorizableChannel;
 import net.dv8tion.jda.api.entities.channel.attribute.IPermissionContainer;
@@ -39,6 +40,10 @@ public final class DiscordGuildReader {
     private static final EnumSet<GatewayIntent> READ_ONLY_INTENTS = EnumSet.noneOf(GatewayIntent.class);
 
     public DiscordSnapshot read(String token, String guildId) throws InterruptedException {
+        return read(token, guildId, true);
+    }
+
+    public DiscordSnapshot read(String token, String guildId, boolean includeEmojis) throws InterruptedException {
         if (token == null || token.isBlank()) {
             throw new IllegalArgumentException("Discord bot token is required");
         }
@@ -47,7 +52,7 @@ public final class DiscordGuildReader {
             throw new IllegalArgumentException("Discord guild ID is required");
         }
 
-        var jda = connectReadOnly(token);
+        var jda = connectReadOnly(token, includeEmojis);
 
         try {
             var guild = jda.getGuildById(guildId);
@@ -61,26 +66,35 @@ public final class DiscordGuildReader {
             }
 
             LOGGER.info("Connected read-only to Discord guild '{}' ({})", guild.getName(), guild.getId());
-            return snapshotOf(guild);
+            return snapshotOf(guild, includeEmojis);
         } finally {
             jda.shutdownNow();
         }
     }
 
-    private JDA connectReadOnly(String token) throws InterruptedException {
-        // Zero privileged or optional intents: JDA's built-in core GUILDS intent provides guild/role/channel metadata.
-        var jda = JDABuilder.createLight(token, READ_ONLY_INTENTS)
+    private JDA connectReadOnly(String token, boolean includeEmojis) throws InterruptedException {
+        // Zero privileged intents: core GUILDS metadata plus optional non-privileged GUILD_EXPRESSIONS for custom emojis.
+        var intents = includeEmojis ? EnumSet.of(GatewayIntent.GUILD_EXPRESSIONS) : READ_ONLY_INTENTS;
+        var builder = JDABuilder.createLight(token, intents)
                 .setMemberCachePolicy(MemberCachePolicy.NONE)
                 .setChunkingFilter(ChunkingFilter.NONE)
-                .disableCache(EnumSet.allOf(CacheFlag.class))
-                .setAutoReconnect(false)
-                .build();
+                .setAutoReconnect(false);
+
+        if (includeEmojis) {
+            var disabled = EnumSet.allOf(CacheFlag.class);
+            disabled.remove(CacheFlag.EMOJI);
+            builder.enableCache(CacheFlag.EMOJI).disableCache(disabled);
+        } else {
+            builder.disableCache(EnumSet.allOf(CacheFlag.class));
+        }
+
+        var jda = builder.build();
 
         jda.awaitReady();
         return jda;
     }
 
-    private DiscordSnapshot snapshotOf(Guild guild) {
+    private DiscordSnapshot snapshotOf(Guild guild, boolean includeEmojis) {
         var roles = guild.getRoles().stream()
                 .map(this::toRole)
                 .toList();
@@ -103,6 +117,7 @@ public final class DiscordGuildReader {
             topLevelChannels.add(toChannel(channel));
         }
 
+        var emojis = includeEmojis ? readEmojis(guild) : List.<DiscordEmoji>of();
         var description = guild.getDescription() == null ? "" : guild.getDescription();
 
         return new DiscordSnapshot(
@@ -112,8 +127,34 @@ public final class DiscordGuildReader {
                 guild.getIconUrl(),
                 roles,
                 categories,
-                List.copyOf(topLevelChannels)
+                List.copyOf(topLevelChannels),
+                emojis
         );
+    }
+
+    private List<DiscordEmoji> readEmojis(Guild guild) {
+        List<RichCustomEmoji> raw = guild.getEmojis();
+
+        if (raw.isEmpty()) {
+            try {
+                raw = guild.retrieveEmojis().complete();
+            } catch (RuntimeException exception) {
+                LOGGER.warn("Could not retrieve guild emojis via REST: {}", exception.getMessage());
+                return List.of();
+            }
+        }
+
+        var mapped = new ArrayList<DiscordEmoji>();
+
+        for (var emoji : raw) {
+            if (emoji == null || !emoji.isAvailable()) {
+                continue;
+            }
+
+            mapped.add(new DiscordEmoji(emoji.getId(), emoji.getName(), emoji.getImageUrl(), emoji.isAnimated()));
+        }
+
+        return List.copyOf(mapped);
     }
 
     private DiscordRole toRole(Role role) {

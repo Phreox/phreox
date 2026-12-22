@@ -7,6 +7,7 @@ import talk.phreox.migrator.cli.MigrationConfig;
 import talk.phreox.migrator.discord.DiscordGuildReader;
 import talk.phreox.migrator.discord.IconDownloader;
 import talk.phreox.migrator.mapping.DiscordToPhreoxMapper;
+import talk.phreox.migrator.model.SpaceArchiveDoc;
 import talk.phreox.migrator.model.SpaceDoc;
 import talk.phreox.migrator.phreox.PhreoxServiceClient;
 import tools.jackson.databind.ObjectMapper;
@@ -14,6 +15,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 
 /** CLI entry point for migrating a Discord server (read-only) into a Phreox space. */
 public final class DiscordMigratorMain {
@@ -55,28 +57,41 @@ public final class DiscordMigratorMain {
 
         var mapper = new ObjectMapper();
         var reader = new DiscordGuildReader();
-        var snapshot = reader.read(config.discordToken(), config.guildId());
+        var snapshot = reader.read(config.discordToken(), config.guildId(), !config.skipEmojis());
+        var downloader = new IconDownloader();
 
         String logoDataUrl = null;
 
         if (!config.skipIcon()) {
-            logoDataUrl = new IconDownloader().downloadAsDataUrl(snapshot.iconUrl());
+            logoDataUrl = downloader.downloadAsDataUrl(snapshot.iconUrl());
         }
+
+        Map<String, String> emojiDataUrls = config.skipEmojis()
+                ? Map.of()
+                : downloader.downloadEmojis(snapshot.emojis());
 
         var spaceMapper = new DiscordToPhreoxMapper();
 
+        if (config.isArchiveFormat()) {
+            var document = spaceMapper.map(snapshot, null, logoDataUrl, emojiDataUrls);
+            var archive = SpaceArchiveDoc.fromSpaceDoc(document, System.currentTimeMillis());
+            writeOutput(config.outputFile(), archive, "phreox-space-archive JSON", mapper, true);
+            logSummary("Exported phreox-space-archive v1", document);
+            return;
+        }
+
         if (config.dryRun()) {
-            var document = spaceMapper.map(snapshot, null, logoDataUrl);
-            writeOutput(config.outputFile(), document, mapper, true);
+            var document = spaceMapper.map(snapshot, null, logoDataUrl, emojiDataUrls);
+            writeOutput(config.outputFile(), document, "SpaceDoc JSON", mapper, true);
             logSummary("Dry-run mapped", document);
             return;
         }
 
         try (var client = new PhreoxServiceClient(config.phreoxServiceUrl(), mapper)) {
             var auth = resolveAuth(client, config);
-            var document = spaceMapper.map(snapshot, auth.ownerId(), logoDataUrl);
+            var document = spaceMapper.map(snapshot, auth.ownerId(), logoDataUrl, emojiDataUrls);
 
-            writeOutput(config.outputFile(), document, mapper, false);
+            writeOutput(config.outputFile(), document, "SpaceDoc JSON", mapper, false);
             pushToPhreox(client, auth.token(), config.spaceId(), document);
         }
     }
@@ -112,7 +127,7 @@ public final class DiscordMigratorMain {
         logSummary("Updated Phreox space " + updated.id() + " (v" + updated.version() + ")", document);
     }
 
-    private static void writeOutput(Path outputFile, SpaceDoc document, ObjectMapper mapper, boolean printIfNoFile)
+    private static void writeOutput(Path outputFile, Object document, String label, ObjectMapper mapper, boolean printIfNoFile)
             throws IOException {
         if (outputFile == null && !printIfNoFile) {
             return;
@@ -132,7 +147,7 @@ public final class DiscordMigratorMain {
         }
 
         Files.writeString(outputFile, json);
-        LOGGER.info("Wrote SpaceDoc JSON to {}", outputFile);
+        LOGGER.info("Wrote {} to {}", label, outputFile);
     }
 
     private static void logSummary(String action, SpaceDoc document) {
@@ -142,8 +157,9 @@ public final class DiscordMigratorMain {
                 .sum();
         var roles = document.server().roles().size();
         var overrides = document.server().channelOverrides().size();
+        var emojis = document.server().emojis().size();
 
-        LOGGER.info("{}: name='{}', roles={}, categories={}, channels={}, overrideTargets={}",
-                action, document.space().name(), roles, categories, channels, overrides);
+        LOGGER.info("{}: name='{}', roles={}, categories={}, channels={}, overrideTargets={}, emojis={}",
+                action, document.space().name(), roles, categories, channels, overrides, emojis);
     }
 }
